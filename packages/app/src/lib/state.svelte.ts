@@ -21,7 +21,10 @@ import {
   type ParameterOverride,
   type SchemaRefs,
   type TaxonSet,
+  convertTimeline,
+  timeScaleOf,
   type Timeline,
+  type TimeScale,
   type Trait,
   type ModuleDefinition,
   type Slot,
@@ -205,6 +208,18 @@ class AppState {
     const taxa = this.preview.taxa;
     if (taxa.length === 0 || taxa.some((t) => t.date === undefined)) return undefined;
     return Math.max(...taxa.map((t) => t.date as number));
+  }
+
+  /** How times are given in the timelines and in the dates of the taxa in the BEAST file. */
+  get timeScale(): TimeScale {
+    return timeScaleOf(this.doc);
+  }
+
+  /** Change the time scale, and give the transitions of the timelines in the new one where that can be done. */
+  setTimeScale(scale: TimeScale): void {
+    const mostRecent = this.mostRecent;
+    this.doc.timelines = this.timelines.map((t) => convertTimeline($state.snapshot(t), scale, mostRecent));
+    this.doc.timeScale = scale;
   }
 
   get labels(): string[] {

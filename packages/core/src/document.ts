@@ -9,7 +9,7 @@ import { attachAlignment } from './partitions';
 import type { PriorSpec, Slot } from './module-api';
 import type { OptionsSchema, OptionValues, SchemaRefs } from './schema';
 import type { TaxonSet } from './taxonsets';
-import type { Timeline } from './timeline';
+import { DEFAULT_TIME_SCALE, type Timeline, type TimeScale } from './timeline';
 import type { Trait } from './traits';
 
 export const DOCUMENT_FORMAT = 'beautique';
@@ -84,6 +84,11 @@ export interface AnalysisDocument {
   data: DataSection;
   /** Named subsets of the taxa that models and statistics refer to. */
   taxonSets?: TaxonSet[];
+  /**
+   * How times are given in the timelines and in the dates of the taxa in the
+   * BEAST file; calendar dates when absent.
+   */
+  timeScale?: TimeScale;
   /** Named divisions of time into epochs that models refer to. */
   timelines?: Timeline[];
   /** Per-taxon values analysed with a trait model. */
@@ -136,6 +141,10 @@ export const mcmcSchema: OptionsSchema = {
 
 export function findInstance(doc: AnalysisDocument, id: string | null): ModelInstance | undefined {
   return id === null ? undefined : doc.components.find((c) => c.id === id);
+}
+
+export function timeScaleOf(doc: AnalysisDocument): TimeScale {
+  return doc.timeScale ?? DEFAULT_TIME_SCALE;
 }
 
 /** The shared objects of a document that reference fields may point to. */

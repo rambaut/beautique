@@ -79,7 +79,6 @@
   </section>
 
   <section class="card">
-    <h2>Partitions</h2>
     <p class="help">
       Partitions that share a substitution model or clock estimate one set of parameters for it. Choose "Separate
       copy" to give a partition its own.

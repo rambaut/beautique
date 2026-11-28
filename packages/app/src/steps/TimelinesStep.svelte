@@ -1,12 +1,20 @@
 <script lang="ts">
-  import { nameProblem, newTimeline, resolveTimeline, TIME_UNITS, type TimelineKind } from '@beautique/core';
+  import {
+    nameProblem,
+    newTimeline,
+    resolveTimeline,
+    TIME_SCALES,
+    TIME_UNITS,
+    type TimelineKind,
+    type TimeScale,
+  } from '@beautique/core';
   import { app } from '../lib/state.svelte';
 
-  const KINDS: { value: TimelineKind; label: string }[] = [
-    { value: 'regular', label: 'Epochs of equal duration' },
-    { value: 'dates', label: 'Transitions at dates' },
-    { value: 'heights', label: 'Transitions at times before the most recent sample' },
-  ];
+  const KIND_LABELS: Record<TimelineKind, string> = {
+    regular: 'Epochs of equal duration',
+    dates: 'Transitions at dates',
+    heights: 'Transitions at times before the most recent sample',
+  };
   const WIDTH = 640;
   const HEIGHT = 120;
   const BINS = 48;
@@ -16,6 +24,23 @@
   const timelines = $derived(app.timelines);
   const selected = $derived(timelines.find((t) => t.id === selectedId) ?? timelines[0]);
   const mostRecent = $derived(app.mostRecent);
+  const scale = $derived(app.timeScale);
+  /** The way to give transitions that goes with the time scale. */
+  const transitionKind = $derived<TimelineKind>(scale === 'age' ? 'heights' : 'dates');
+  /** Equal epochs, transitions in the time scale, and the timeline's own kind if it is neither. */
+  const kinds = $derived(
+    (['regular', 'dates', 'heights'] as TimelineKind[])
+      .filter((kind) => kind === 'regular' || kind === transitionKind || kind === selected?.kind)
+      .map((kind) => ({
+        value: kind,
+        label:
+          kind === 'dates' && kind === transitionKind
+            ? scale === 'calendar'
+              ? 'Transitions at calendar dates'
+              : 'Transitions at decimal years'
+            : KIND_LABELS[kind],
+      })),
+  );
   const resolution = $derived(selected ? resolveTimeline($state.snapshot(selected), mostRecent) : null);
   const problem = $derived(
     selected ? nameProblem(selected.name, timelines.filter((t) => t !== selected).map((t) => t.name)) : null,
@@ -36,7 +61,7 @@
   });
 
   function add(): void {
-    const timeline = newTimeline(timelines, mostRecent === undefined ? 'heights' : 'regular');
+    const timeline = newTimeline(timelines, mostRecent === undefined && scale === 'age' ? 'heights' : 'regular');
     timelines.push(timeline);
     selectedId = timeline.id;
   }
@@ -55,7 +80,22 @@
 </script>
 
 <section class="card">
-  <h2>Timelines</h2>
+  <h2>Time scale</h2>
+  <div class="field">
+    <label for="time-scale">Times are given as</label>
+    <div class="control">
+      <select id="time-scale" value={scale} onchange={(e) => app.setTimeScale(e.currentTarget.value as TimeScale)}>
+        {#each Object.entries(TIME_SCALES) as [value, info] (value)}<option {value}>{info.label}</option>{/each}
+      </select>
+    </div>
+    <p class="help">
+      {TIME_SCALES[scale].help} This is how the transitions of the timelines are given, and how the sampling dates
+      of the taxa are written in the BEAST file.
+    </p>
+  </div>
+</section>
+
+<section class="card">
   <p class="help">
     A timeline divides time into epochs. Models that change through time, such as local clocks in epochs and
     birth-death-sampling in epochs, each use one. Several models can share a timeline.
@@ -91,7 +131,7 @@
       <label for="timeline-kind">Epochs are given as</label>
       <div class="control">
         <select id="timeline-kind" bind:value={selected.kind}>
-          {#each KINDS as kind (kind.value)}<option value={kind.value}>{kind.label}</option>{/each}
+          {#each kinds as kind (kind.value)}<option value={kind.value}>{kind.label}</option>{/each}
         </select>
       </div>
     </div>
@@ -122,14 +162,17 @@
             <input
               type="text"
               aria-label={`Transition date ${i + 1}`}
-              placeholder="yyyy-MM-dd"
+              placeholder={scale === 'decimal' ? '2020.5' : 'yyyy-MM-dd'}
               bind:value={(selected.dates as string[])[i]}
             />
             <button onclick={() => selected.dates?.splice(i, 1)} aria-label={`Remove transition date ${i + 1}`}>Remove</button>
           </div>
         {/each}
         <p><button onclick={() => (selected.dates = [...(selected.dates ?? []), ''])}>Add a date</button></p>
-        <p class="help">A date is yyyy-MM-dd or a decimal year, and must be before the most recent sample.</p>
+        <p class="help">
+          {#if scale === 'calendar'}A date is yyyy-MM-dd{:else if scale === 'decimal'}A date is a decimal year, such as
+            2020.5{:else}A date is yyyy-MM-dd or a decimal year{/if}, and must be before the most recent sample.
+        </p>
       </fieldset>
     {:else}
       <fieldset class="checks">

@@ -23,7 +23,7 @@
   {@const ids = distinct('substitution')}
   {#each ids as id (id)}
     {@const heterogeneity = app.doc.partitions.find((p) => p.substitution === id)?.siteHeterogeneity ?? null}
-    <InstanceCard kind="substitution" instanceId={id} qualifier={qualifier('substitution', id, ids.length)} onmodule={setModule(id)}>
+    <InstanceCard kind="substitution" instanceId={id} titled={ids.length > 1} qualifier={qualifier('substitution', id, ids.length)} onmodule={setModule(id)}>
       <InstanceCard
         nested
         kind="siteHeterogeneity"
@@ -43,7 +43,7 @@
 {:else if step === 'clock'}
   {@const ids = distinct('clock')}
   {#each ids as id (id)}
-    <InstanceCard kind="clock" instanceId={id} qualifier={qualifier('clock', id, ids.length)} onmodule={setModule(id)} />
+    <InstanceCard kind="clock" instanceId={id} titled={ids.length > 1} qualifier={qualifier('clock', id, ids.length)} onmodule={setModule(id)} />
   {/each}
 {:else}
   <InstanceCard kind="treePrior" instanceId={app.doc.tree.treePrior} onmodule={setModule(app.doc.tree.treePrior)} />

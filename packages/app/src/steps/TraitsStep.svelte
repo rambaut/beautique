@@ -94,7 +94,6 @@
   <section class="card"><p>Load sequence data first.</p></section>
 {:else}
   <section class="card">
-    <h2>Traits</h2>
     <p class="help">
       A trait is a value for each taxon, such as the place it was sampled, that is analysed along with the
       sequences. The values come from the taxon labels or from a metadata table loaded in the Data step.

@@ -35,7 +35,6 @@
 </script>
 
 <section class="card">
-  <h2>Save this design as a template</h2>
   <p>
     A template holds the models and settings of this analysis without the data, so that the same design can be
     applied to other datasets, here or on the command line. Sequences, metadata and the taxa in taxon sets are left out.

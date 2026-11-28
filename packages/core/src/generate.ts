@@ -12,6 +12,7 @@ import {
   type AnalysisDocument,
   type McmcSettings,
   type Partition,
+  timeScaleOf,
 } from './document';
 import {
   LATE_SECTIONS,
@@ -32,13 +33,13 @@ import { priorElement, priorElementName, validatePrior } from './priors';
 import type { ModuleRegistry } from './registry';
 import { resolveOptions, validateOptions, type OptionValues } from './schema';
 import { nameProblem, nestTaxonSets, type TaxonSetInfo } from './taxonsets';
-import { resolveTimeline, type TimelineResolution } from './timeline';
+import { epochsForm, resolveTimeline, taxonDateAttributes, TIME_SCALES, type TimelineResolution } from './timeline';
 import { resolveTrait, type ResolvedTrait } from './traits';
 import { comment, el, formatNumbers, nodes, ref, serialize, type XmlElement, type XmlNode } from './xml';
 
 export const BEAUTIQUE_VERSION = '0.6.0';
 /** The BEAST X version written to the `<beast version>` attribute. */
-export const BEAST_XML_VERSION = '10.6.0';
+export const BEAST_XML_VERSION = '10.7.0';
 
 export interface ResolvedParameter {
   /** XML id. */
@@ -250,6 +251,8 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     const problem = nameProblem(timeline.name, others);
     if (problem) error(`Timeline "${timeline.name}" ${problem}`, 'timelines');
   }
+  const timeScale = timeScaleOf(doc);
+  if (!(timeScale in TIME_SCALES)) error(`Unknown time scale "${String(timeScale)}"`, 'timelines');
   const refs = schemaRefs(doc);
 
   const alignmentIds = new Map<string, string>();
@@ -649,6 +652,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     const treeModel = (): XmlElement => lookup('treeModel');
 
     const writtenTraits = traits.flatMap((t) => resolvedTraits.get(t.id) ?? []);
+    const latestDate = Math.max(...taxa.flatMap((t) => t.date ?? []));
     top.push(
       comment(`The list of taxa to be analysed. ntax=${taxa.length}`),
       el(
@@ -659,7 +663,9 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
             'taxon',
             { id: t.id },
             [
-              t.date === undefined ? [] : el('date', { value: t.date, direction: 'forwards', units: 'years' }),
+              t.date === undefined
+                ? []
+                : el('date', taxonDateAttributes(t.date, t.datePrecision, timeScale, latestDate)),
               writtenTraits.map((trait) => el('attr', { name: trait.name }, [
                   trait.values.get(t.key) ??
                     (trait.type === 'continuous' ? new Array(trait.dimension).fill('NA').join(' ') : '?'),
@@ -673,6 +679,37 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
 
     for (const set of taxonSets) {
       top.push(el('taxa', { id: set.name }, (setMembers.get(set.id) ?? []).map((t) => ref('taxon', t.id))));
+    }
+
+    // Each timeline is an <epochs> element, with a parameter of its transition times that models can use.
+    for (const timeline of doc.timelines ?? []) {
+      const resolved = timelineOf(timeline.id).timeline;
+      if (!resolved) continue;
+      const form = epochsForm(timeline, resolved, timeScale, data.dateRange?.max);
+      const attributes: Record<string, string | number> =
+        form.form === 'regular'
+          ? { epochCount: form.epochCount, duration: form.duration, units: form.units }
+          : form.form === 'heights'
+            ? { transitionTimes: form.heights.join(' '), units: 'years' }
+            : form.form === 'calendar'
+              ? { transitionTimes: form.dates.join(' ') }
+              : { origin: form.origin };
+      top.push(
+        comment(
+          `Timeline "${timeline.name}": ${resolved.epochs.length} epochs, with epoch 1 the most recent. ` +
+            (form.form === 'regular' || form.form === 'heights'
+              ? 'Transition times are counted back from the most recent sample'
+              : 'Transitions are at these dates'),
+        ),
+        el('epochs', { id: resolved.epochsId, ...attributes }, [
+          form.form === 'dates'
+            ? form.dates.map((d) =>
+                el('date', d.calendar ? { value: d.value } : { value: d.value, direction: 'forwards', units: 'years' }),
+              )
+            : [],
+          el('transitionTimes', {}, [el('parameter', { id: resolved.timesId })]),
+        ]),
+      );
     }
 
     for (const alignment of doc.data.alignments) {

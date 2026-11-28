@@ -181,7 +181,7 @@ A parameter without a prior is a fixed value. `visibleWhen` hides a field, and s
 | `taxonSetRef` | the id of a taxon set, or with `multiple` an array of ids | `required` |
 | `timelineRef` | the id of a timeline | `required` |
 
-For a reference field, `ctx.taxonSet(value)` gives the set's XML id and size, and `ctx.timeline(value)` the transition times and epoch labels. `packages/modules/src/clock/local-clade.module.ts` and `epoch.module.ts` show both.
+For a reference field, `ctx.taxonSet(value)` gives the set's XML id and size, and `ctx.timeline(value)` the transition times and epoch labels. Every timeline is also written near the top of the file as an `<epochs>` element, which holds a parameter of the transition times (heights in years, in increasing order); `epochsId` and `timesId` are their XML ids, so a model that takes either can refer to it with `ctx.xml.ref('epochs', timeline.epochsId)` or `ctx.xml.ref('parameter', timeline.timesId)`. `packages/modules/src/clock/local-clade.module.ts` and `epoch.module.ts` show both.
 
 ## Step 5: use it
 

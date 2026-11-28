@@ -7,7 +7,7 @@
  * epoch runs back without end.
  */
 
-import { parseDate } from './data';
+import { formatCalendarDate, parseDate, type DatePrecision } from './data';
 
 export type TimeUnit = 'days' | 'weeks' | 'months' | 'years';
 
@@ -18,6 +18,25 @@ export const TIME_UNITS: Record<TimeUnit, { label: string; years: number }> = {
   years: { label: 'years', years: 1 },
 };
 
+/**
+ * How times are given, in the timelines and in the dates of the taxa in the BEAST file:
+ * calendar: calendar dates, yyyy-MM-dd;
+ * decimal: decimal years, 2020.5;
+ * age: time before present (the most recent sample), in decimal years.
+ */
+export type TimeScale = 'calendar' | 'decimal' | 'age';
+
+export const TIME_SCALES: Record<TimeScale, { label: string; help: string }> = {
+  calendar: { label: 'Calendar dates', help: 'Dates are written as yyyy-MM-dd.' },
+  decimal: { label: 'Decimal years', help: 'Dates are written as decimal years, such as 2020.5.' },
+  age: {
+    label: 'Time before present',
+    help: 'Times are written in decimal years before the most recent sample, which is at 0.',
+  },
+};
+
+export const DEFAULT_TIME_SCALE: TimeScale = 'calendar';
+
 export type TimelineKind = 'regular' | 'dates' | 'heights';
 
 export interface Timeline {
@@ -25,7 +44,7 @@ export interface Timeline {
   name: string;
   /**
    * regular: `epochCount` epochs of the same `duration`, counted back from the most recent sample;
-   * dates: transitions at the calendar dates in `dates` (needs dated tips);
+   * dates: transitions at the dates in `dates`, calendar dates or decimal years (needs dated tips);
    * heights: transitions at the times in `heights`, in years before the most recent sample.
    */
   kind: TimelineKind;
@@ -40,6 +59,10 @@ export interface Timeline {
 export interface ResolvedTimeline {
   id: string;
   name: string;
+  /** The XML id of the `<epochs>` element written for the timeline. */
+  epochsId: string;
+  /** The XML id of the parameter that holds the transition times (heights in years, in increasing order). */
+  timesId: string;
   /** Transition times in years before the most recent sample, in increasing order. */
   heights: number[];
   /** A label for each transition, in the same order. */
@@ -126,7 +149,7 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
   const epochs = transitions.map((label, i) => (i === 0 ? `after ${label}` : `${label} to ${transitions[i - 1]}`));
   epochs.push(`before ${transitions[transitions.length - 1]}`);
   return {
-    timeline: { id: timeline.id, name: timeline.name, heights: points.map((p) => p.height), transitions, epochs },
+    timeline: { id: timeline.id, name: timeline.name, epochsId: `${timeline.name}.epochs`, timesId: `${timeline.name}.epochs.times`, heights: points.map((p) => p.height), transitions, epochs },
     problems: [],
   };
 }
@@ -136,4 +159,117 @@ export function newTimeline(existing: Timeline[], kind: TimelineKind = 'regular'
   let n = 1;
   while (existing.some((t) => t.id === `timeline-${n}` || t.name === `timeline${n}`)) n++;
   return { id: `timeline-${n}`, name: `timeline${n}`, kind, epochCount: 4, duration: 1, units: 'years', dates: [], heights: [] };
+}
+
+/** Whether the text is a calendar date with a day (yyyy-MM-dd, or with a one-digit month or day). */
+function isCalendarDay(text: string): boolean {
+  return /^\d{4}-\d{1,2}-\d{1,2}$/.test(text.trim());
+}
+
+/** A calendar date as BEAST reads it: yyyy-MM-dd with two digits for the month and the day. */
+function padCalendarDay(text: string): string {
+  const [year, month, day] = text.trim().split('-');
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+
+/**
+ * How a timeline is written as an `<epochs>` element:
+ * regular: `epochCount`, `duration` and `units` attributes;
+ * heights: a `transitionTimes` attribute of heights in years;
+ * calendar: a `transitionTimes` attribute of calendar dates;
+ * dates: `<date>` elements, counted back from `origin` (the date of the most recent sample).
+ */
+export type EpochsForm =
+  | { form: 'regular'; epochCount: number; duration: number; units: TimeUnit }
+  | { form: 'heights'; heights: number[] }
+  | { form: 'calendar'; dates: string[] }
+  | { form: 'dates'; dates: { value: string; calendar: boolean }[]; origin: number };
+
+/**
+ * The form in which to write a valid timeline. Transitions are written as they
+ * were given where BEAST can place them against the dates of the taxa: dates
+ * need the taxa to have dates that run forwards, so with time before present
+ * they are written as heights.
+ */
+export function epochsForm(
+  timeline: Timeline,
+  resolved: ResolvedTimeline,
+  scale: TimeScale,
+  mostRecent: number | undefined,
+): EpochsForm {
+  if (timeline.kind === 'regular') {
+    return {
+      form: 'regular',
+      epochCount: timeline.epochCount as number,
+      duration: timeline.duration as number,
+      units: timeline.units ?? 'years',
+    };
+  }
+  if (timeline.kind === 'dates' && scale !== 'age' && mostRecent !== undefined) {
+    // most recent first, as the epochs are numbered
+    const dates = (timeline.dates ?? [])
+      .map((text) => ({ text: text.trim(), value: (parseDate(text) as { value: number }).value }))
+      .sort((a, b) => b.value - a.value);
+    if (dates.every((d) => isCalendarDay(d.text))) {
+      return { form: 'calendar', dates: dates.map((d) => padCalendarDay(d.text)) };
+    }
+    return {
+      form: 'dates',
+      dates: dates.map((d) =>
+        isCalendarDay(d.text) ? { value: padCalendarDay(d.text), calendar: true } : { value: d.text, calendar: false },
+      ),
+      origin: mostRecent,
+    };
+  }
+  return { form: 'heights', heights: resolved.heights };
+}
+
+/**
+ * How the date of a taxon is written in the BEAST file: the attributes of its
+ * `<date>` element. With calendar dates, a date that was not given to the day
+ * (a month, a year or a decimal year) is written as a decimal year.
+ */
+export function taxonDateAttributes(
+  date: number,
+  precision: DatePrecision | undefined,
+  scale: TimeScale,
+  mostRecent: number,
+): { value: string | number; direction?: 'forwards' | 'backwards'; units?: 'years' } {
+  if (scale === 'age') return { value: tidy(mostRecent - date), direction: 'backwards', units: 'years' };
+  if (scale === 'calendar' && precision === 'day') return { value: formatCalendarDate(date) };
+  return { value: date, direction: 'forwards', units: 'years' };
+}
+
+/**
+ * A timeline with its transitions given in another time scale: dates become
+ * times before the most recent sample and back, and calendar dates become
+ * decimal years and back. Timelines of equal epochs do not change, and nor do
+ * transitions that cannot be converted (to or from times before the most
+ * recent sample when the tips are not dated).
+ */
+export function convertTimeline(timeline: Timeline, scale: TimeScale, mostRecent: number | undefined): Timeline {
+  const asDate = (value: number): string =>
+    scale === 'calendar' ? formatCalendarDate(value) : String(Number(value.toFixed(4)));
+  if (timeline.kind === 'dates') {
+    const dates = timeline.dates ?? [];
+    const values = dates.map((text) => (/^\d{4}-\d{1,2}$/.test(text.trim()) ? null : parseDate(text)));
+    if (scale === 'age') {
+      if (mostRecent === undefined || values.some((v) => v === null)) return timeline;
+      return { ...timeline, kind: 'heights', heights: values.map((v) => tidy(mostRecent - (v as { value: number }).value)) };
+    }
+    return {
+      ...timeline,
+      dates: dates.map((text, i) => {
+        const parsed = values[i];
+        if (!parsed || isCalendarDay(text) === (scale === 'calendar')) return text;
+        return asDate(parsed.value);
+      }),
+    };
+  }
+  if (timeline.kind === 'heights' && scale !== 'age') {
+    const heights = timeline.heights ?? [];
+    if (mostRecent === undefined || heights.some((h) => typeof h !== 'number' || !Number.isFinite(h))) return timeline;
+    return { ...timeline, kind: 'dates', dates: heights.map((h) => asDate(mostRecent - h)) };
+  }
+  return timeline;
 }

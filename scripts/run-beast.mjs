@@ -20,10 +20,12 @@ if (!existsSync(jar)) {
   console.error(`No BEAST build found at ${jar}`);
   process.exit(2);
 }
+// where BEAGLE is installed: $BEAGLE_LIB, or the usual places (Homebrew on Apple silicon uses /opt/homebrew)
+const libraryPath = process.env.BEAGLE_LIB ?? ['/usr/local/lib', '/opt/homebrew/lib'].join(delimiter);
 const classpath = [jar, join(beast, 'lib', '*')].join(delimiter);
 const result = spawnSync(
   'java',
-  ['-Djava.library.path=/usr/local/lib', '-cp', classpath, 'dr.app.beast.BeastMain', '-overwrite', '-seed', '1234', '-working', resolve(xml)],
+  [`-Djava.library.path=${libraryPath}`, '-cp', classpath, 'dr.app.beast.BeastMain', '-overwrite', '-seed', '1234', '-working', resolve(xml)],
   { cwd: mkdtempSync(join(tmpdir(), 'beautique-')), stdio: 'inherit' },
 );
 process.exit(result.status ?? 1);

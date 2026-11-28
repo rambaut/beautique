@@ -16,11 +16,13 @@
     onmodule: (moduleId: string | null) => void;
     /** Offer only the modules for this type of trait. */
     traitType?: 'discrete' | 'continuous';
+    /** Whether the card has a title; not needed when it is the only one and its step's tab names it. */
+    titled?: boolean;
     /** Rendered as a plain section inside another card. */
     nested?: boolean;
     children?: Snippet;
   }
-  let { kind, instanceId, qualifier = '', optional = false, onmodule, traitType, nested = false, children }: Props = $props();
+  let { kind, instanceId, qualifier = '', optional = false, onmodule, traitType, titled = true, nested = false, children }: Props = $props();
 
   const modules = $derived(registry.bySlot(kind).filter((m) => traitType === undefined || m.traitType === undefined || m.traitType === traitType));
   const instance = $derived(app.doc.components.find((c) => c.id === instanceId));
@@ -31,7 +33,7 @@
 <section class={nested ? 'nested' : 'card'}>
   {#if nested}
     <h3>{SLOT_LABELS[kind]}</h3>
-  {:else}
+  {:else if titled}
     <h2>{SLOT_LABELS[kind]}{#if qualifier}<span class="qualifier">{qualifier}</span>{/if}</h2>
   {/if}
   <div class="field">

@@ -73,7 +73,8 @@
   </nav>
 
   <main>
-    <h1>{title}</h1>
+    <!-- the step is named by its tab; the heading is kept for screen readers -->
+    <h1 class="visually-hidden">{title}</h1>
     {#if app.importError && app.step !== 'data'}<p class="message" role="alert">{app.importError}</p>{/if}
     {#if app.step === 'start'}
       <StartStep />

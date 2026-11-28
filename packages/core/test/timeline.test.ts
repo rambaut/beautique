@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   coerceValue,
+  convertTimeline,
+  formatCalendarDate,
+  parseDate,
+  taxonDateAttributes,
   nameProblem,
   nestTaxonSets,
   newTaxonSet,
@@ -144,5 +148,43 @@ describe('reference fields', () => {
     expect(coerceValue(one, 'Liberia', refs)).toBe('s2');
     expect(coerceValue(timeline, 'eras', refs)).toBe('t1');
     expect(coerceValue(timeline, ' ', refs)).toBeNull();
+  });
+});
+
+describe('time scales', () => {
+  it('turns a decimal year back into its calendar date', () => {
+    for (const text of ['2020-01-01', '2020-02-29', '2020-12-31', '2021-03-01', '1999-07-04']) {
+      expect(formatCalendarDate(parseDate(text)!.value)).toBe(text);
+    }
+    expect(formatCalendarDate(2020.99999)).toBe('2020-12-31');
+    expect(formatCalendarDate(2019.5)).toBe('2019-07-02');
+  });
+
+  it('gives the date of a taxon in each time scale', () => {
+    const date = parseDate('2020-07-02')!.value;
+    expect(taxonDateAttributes(date, 'day', 'calendar', 2021)).toEqual({ value: '2020-07-02' });
+    expect(taxonDateAttributes(2020.5, 'decimal', 'calendar', 2021)).toEqual({ value: 2020.5, direction: 'forwards', units: 'years' });
+    expect(taxonDateAttributes(date, 'day', 'decimal', 2021)).toEqual({ value: date, direction: 'forwards', units: 'years' });
+    expect(taxonDateAttributes(2020.25, 'decimal', 'age', 2021)).toEqual({ value: 0.75, direction: 'backwards', units: 'years' });
+  });
+
+  it('converts the transitions of a timeline between time scales', () => {
+    const dates: Timeline = { ...base, kind: 'dates', dates: ['2020-01-01', '2019.5'] };
+    expect(convertTimeline(dates, 'decimal', 2021).dates).toEqual(['2020', '2019.5']);
+    expect(convertTimeline(dates, 'calendar', 2021).dates).toEqual(['2020-01-01', '2019-07-02']);
+    const heights = convertTimeline(dates, 'age', 2021);
+    expect(heights.kind).toBe('heights');
+    expect(heights.heights).toEqual([1, 1.5]);
+    expect(convertTimeline(heights, 'calendar', 2021).dates).toEqual(['2020-01-01', '2019-07-02']);
+    expect(convertTimeline(heights, 'decimal', 2021)).toMatchObject({ kind: 'dates', dates: ['2020', '2019.5'] });
+  });
+
+  it('leaves alone what it cannot convert', () => {
+    const dates: Timeline = { ...base, kind: 'dates', dates: ['2020-01-01'] };
+    expect(convertTimeline(dates, 'age', undefined)).toBe(dates);
+    const heights: Timeline = { ...base, kind: 'heights', heights: [1] };
+    expect(convertTimeline(heights, 'calendar', undefined)).toBe(heights);
+    const regular: Timeline = { ...base, kind: 'regular', epochCount: 3, duration: 1, units: 'years' };
+    expect(convertTimeline(regular, 'age', 2021)).toBe(regular);
   });
 });

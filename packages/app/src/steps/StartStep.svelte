@@ -23,7 +23,6 @@
 </script>
 
 <section class="card">
-  <h2>Start from a template</h2>
   <p>
     A template is a ready-made design for an analysis. It asks for a few settings and takes care of the rest; you
     can still see and change everything by showing all the steps.

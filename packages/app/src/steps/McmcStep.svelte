@@ -36,7 +36,6 @@
 </section>
 
 <section class="card">
-  <h2>MCMC</h2>
   <SchemaForm schema={mcmcSchema} values={app.doc.mcmc as OptionValues} prefix="mcmc-" />
   {#if hmcOperators.length > 0}
     <p>Hamiltonian Monte Carlo operators in this analysis:</p>

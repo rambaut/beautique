@@ -28,7 +28,9 @@ import {
   type ModuleRegistry,
   type TraitType,
   type TimeUnit,
+  TIME_SCALES,
   type Timeline,
+  type TimeScale,
 } from '@beautique/core';
 import { builtinTemplates, createRegistry, defaultTemplate, findTemplate } from '@beautique/modules';
 
@@ -63,6 +65,9 @@ Options for generate:
                               12x1months        12 epochs of 1 month (days, weeks, months, years)
                               2020-03-23,2020-11-05   transitions at these dates
                               ago:0.5,1,2       transitions this many years before the last sample
+      --time-scale <scale>  How times are written in the BEAST file, for the dates of the taxa
+                            and the transitions of timelines: calendar (yyyy-MM-dd; the
+                            default), decimal (decimal years) or age (years before the last sample)
   -s, --set <path=value>    Set a setting; repeatable (see "describe" for paths). Settings that
                             refer to taxon sets or timelines take their names. The model of a
                             trait is models.trait-<name>
@@ -221,6 +226,7 @@ async function main(argv: string[]): Promise<number> {
       'taxon-set': { type: 'string', multiple: true },
       clade: { type: 'string', multiple: true },
       timeline: { type: 'string', multiple: true },
+      'time-scale': { type: 'string' },
       'date-field': { type: 'string' },
       'date-delimiter': { type: 'string' },
       'no-dates': { type: 'boolean' },
@@ -334,6 +340,12 @@ async function main(argv: string[]): Promise<number> {
   for (const text of values['taxon-set'] ?? []) await addTaxonSet(doc, '--taxon-set', text, false);
   for (const text of values.clade ?? []) await addTaxonSet(doc, '--clade', text, true);
   for (const text of values.timeline ?? []) addTimeline(doc, text);
+  if (values['time-scale'] !== undefined) {
+    if (!(values['time-scale'] in TIME_SCALES)) {
+      throw new UsageError(`--time-scale: "${values['time-scale']}" is not one of ${Object.keys(TIME_SCALES).join(', ')}`);
+    }
+    doc.timeScale = values['time-scale'] as TimeScale;
+  }
   for (const text of values['discrete-trait'] ?? []) addTraitOption(doc, '--discrete-trait', text, 'discrete');
   for (const text of values['continuous-trait'] ?? []) addTraitOption(doc, '--continuous-trait', text, 'continuous');
 

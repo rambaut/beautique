@@ -47,7 +47,6 @@
   <section class="card"><p>Load sequence data first.</p></section>
 {:else}
   <section class="card">
-    <h2>Taxon sets</h2>
     <p class="help">
       A taxon set is a named group of taxa. Each set has the time of its most recent common ancestor logged, and
       can be given its own clock rate in the Clock step.

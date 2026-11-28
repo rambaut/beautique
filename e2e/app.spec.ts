@@ -211,6 +211,18 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
   await shot('timelines');
 
+  // changing the time scale gives the transitions in the new one, and says how the taxa are dated
+  await page.getByLabel('Times are given as').selectOption('age');
+  await expect(page.getByLabel('Epochs are given as')).toHaveValue('heights');
+  await expect(page.getByRole('spinbutton', { name: 'Transition time 1' })).toHaveValue('13.5479452055');
+  await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
+  await page.getByLabel('Times are given as').selectOption('decimal');
+  await expect(page.getByRole('textbox', { name: 'Transition date 2' })).toHaveValue('1980');
+  await page.getByLabel('Times are given as').selectOption('calendar');
+  await expect(page.getByLabel('Epochs are given as')).toHaveValue('dates');
+  await expect(page.getByRole('textbox', { name: 'Transition date 1' })).toHaveValue('1995-06-15');
+  await expect(page.getByRole('textbox', { name: 'Transition date 2' })).toHaveValue('1980-01-01');
+
   // local clocks on clades need a taxon set
   await go(page, 'Clock');
   await page.getByLabel('Model', { exact: true }).selectOption('clock.localClade');

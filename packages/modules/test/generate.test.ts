@@ -88,7 +88,7 @@ describe('generate', () => {
 
   it('estimates the clock rate only when tips are dated', () => {
     const dated = xmlOf(project());
-    expect(dated).toContain('<date value="2014.4520547945206" direction="forwards" units="years"/>');
+    expect(dated).toContain('<date value="2014-06-15"/>');
     expect(dated).toContain('<parameter id="clock.rate" value="0.001" lower="0"/>');
     expect(dated).toContain('<ctmcScalePrior>');
     expect(dated).toContain('<upDownOperator');
@@ -379,6 +379,71 @@ end;`;
     expect(generate(doc, registry).issues.map((i) => i.message)).toContain(
       'Partition "geneB" has a site range outside its alignment (1 to 12)',
     );
+  });
+});
+
+describe('time scales and epochs', () => {
+  const withTimelines = (): AnalysisDocument => {
+    const doc = project();
+    doc.timelines = [
+      { id: 't1', name: 'eras', kind: 'dates', dates: ['2014-7-1', '2014-12-01'] },
+      { id: 't2', name: 'quarters', kind: 'regular', epochCount: 3, duration: 3, units: 'months' },
+      { id: 't3', name: 'ago', kind: 'heights', heights: [0.5, 0.25] },
+      { id: 't4', name: 'mixed', kind: 'dates', dates: ['2014.5', '2014-12-01'] },
+    ];
+    return doc;
+  };
+
+  it('writes calendar dates by default, and an epochs element for each timeline', () => {
+    const xml = xmlOf(withTimelines());
+    checkReferences(xml);
+    expect(xml).toContain('<beast version="10.7.0">');
+    expect(xml).toContain('<date value="2015-01-20"/>');
+    expect(xml).toContain('<epochs id="eras.epochs" transitionTimes="2014-12-01 2014-07-01">');
+    expect(xml).toContain('<parameter id="eras.epochs.times"/>');
+    expect(xml).toContain('<epochs id="quarters.epochs" epochCount="3" duration="3" units="months">');
+    expect(xml).toContain('<epochs id="ago.epochs" transitionTimes="0.25 0.5" units="years">');
+    expect(xml).toMatch(
+      /<epochs id="mixed.epochs" origin="2015.05\d+">\s*<date value="2014-12-01"\/>\s*<date value="2014.5" direction="forwards" units="years"\/>\s*<transitionTimes>/,
+    );
+    // the epochs come after the taxa, whose dates they are placed against, and before the models
+    expect(xml.indexOf('<epochs')).toBeGreaterThan(xml.indexOf('</taxa>'));
+    expect(xml.indexOf('<epochs')).toBeLessThan(xml.indexOf('<alignment'));
+  });
+
+  it('writes a date that was not given to the day as a decimal year', () => {
+    const xml = xmlOf(project(DATED.replace('2014-03-01', '2014-03').replace('2014-06-15', '2014.45')));
+    expect(xml).toMatch(/<taxon id="A\|Guinea\|2014-03">\s*<date value="2014.2\d+" direction="forwards" units="years"\/>/);
+    expect(xml).toContain('<date value="2014.45" direction="forwards" units="years"/>');
+    expect(xml).toContain('<date value="2014-09-30"/>');
+  });
+
+  it('writes decimal years', () => {
+    const doc = withTimelines();
+    doc.timeScale = 'decimal';
+    const xml = xmlOf(doc);
+    expect(xml).toContain('<date value="2014.4520547945206" direction="forwards" units="years"/>');
+    expect(xml).not.toContain('<date value="2015-01-20"/>');
+    expect(xml).toContain('<epochs id="eras.epochs" transitionTimes="2014-12-01 2014-07-01">');
+  });
+
+  it('writes times before the most recent sample, with dates in timelines as heights', () => {
+    const doc = withTimelines();
+    doc.timeScale = 'age';
+    const xml = xmlOf(doc);
+    expect(xml).toContain('<date value="0" direction="backwards" units="years"/>');
+    expect(xml).toMatch(/<date value="0\.30684931506\d*" direction="backwards" units="years"\/>/);
+    expect(xml).not.toContain('direction="forwards"');
+    expect(xml).toMatch(/<epochs id="eras.epochs" transitionTimes="0\.1369863\d+ 0\.5561643\d+" units="years">/);
+    expect(xml).toMatch(/<epochs id="mixed.epochs" transitionTimes="0\.1369863\d+ 0\.5520547\d+" units="years">/);
+  });
+
+  it('leaves out a timeline that is not complete and rejects an unknown time scale', () => {
+    const doc = project();
+    doc.timelines = [{ id: 't1', name: 'eras', kind: 'dates', dates: [] }];
+    expect(xmlOf(doc)).not.toContain('<epochs');
+    (doc as { timeScale: string }).timeScale = 'weeks';
+    expect(generate(doc, registry).issues.map((i) => i.message)).toContain('Unknown time scale "weeks"');
   });
 });
 

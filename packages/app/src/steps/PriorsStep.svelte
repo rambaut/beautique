@@ -31,7 +31,6 @@
 </script>
 
 <section class="card wide">
-  <h2>Parameters and their priors</h2>
   <p class="help">Each model sets a default prior for its parameters. Changes made here are kept if the model is repartitioned.</p>
   <table>
     <thead>

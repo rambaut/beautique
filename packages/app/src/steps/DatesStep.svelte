@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { taxonDateAttributes, TIME_SCALES } from '@beautique/core';
   import { app } from '../lib/state.svelte';
 
   const LIMIT = 200;
@@ -7,6 +8,12 @@
   const fields = $derived(dates.delimiter === '' ? [sample] : sample.split(dates.delimiter));
   const taxa = $derived(app.preview.taxa);
   const dated = $derived(taxa.filter((t) => t.date !== undefined));
+  const scale = $derived(app.timeScale);
+  /** A taxon's date as it is written in the BEAST file. */
+  function written(date: number, precision: (typeof taxa)[number]['datePrecision']): string {
+    const value = taxonDateAttributes(date, precision, scale, range?.max ?? date).value;
+    return typeof value === 'number' ? value.toFixed(4) : value;
+  }
   const range = $derived(
     dated.length > 0
       ? { min: Math.min(...dated.map((t) => t.date as number)), max: Math.max(...dated.map((t) => t.date as number)) }
@@ -18,7 +25,6 @@
   <section class="card"><p>Load sequence data first.</p></section>
 {:else}
   <section class="card">
-    <h2>Sampling dates</h2>
     <div class="field">
       <label for="date-mode">Tip dates</label>
       <div class="control">
@@ -80,6 +86,10 @@
           {dated.length} of {taxa.length} taxa dated, from {range.min.toFixed(3)} to {range.max.toFixed(3)}
           (a span of {(range.max - range.min).toFixed(2)} years).
         </p>
+        <p class="help">
+          Dates are written in the BEAST file as {TIME_SCALES[scale].label.toLowerCase()}; this is chosen in the
+          Timelines step.
+        </p>
       {/if}
     {/if}
   </section>
@@ -87,12 +97,13 @@
   <section class="card">
     <h2>Taxa</h2>
     <table>
-      <thead><tr><th>Taxon</th><th class="num">Date (decimal year)</th><th>Precision</th></tr></thead>
+      <thead><tr><th>Taxon</th><th class="num">Date (decimal year)</th><th class="num">In the BEAST file</th><th>Precision</th></tr></thead>
       <tbody>
         {#each taxa.slice(0, LIMIT) as taxon (taxon.key)}
           <tr>
             <td class="mono">{taxon.id}</td>
             <td class="num">{taxon.date === undefined ? '' : taxon.date.toFixed(4)}</td>
+            <td class="num">{taxon.date === undefined ? '' : written(taxon.date, taxon.datePrecision)}</td>
             <td>{taxon.datePrecision ?? ''}</td>
           </tr>
         {/each}

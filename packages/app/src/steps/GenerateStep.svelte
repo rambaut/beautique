@@ -9,7 +9,6 @@
 </script>
 
 <section class="card">
-  <h2>Generate BEAST XML</h2>
   {#if errors.length > 0}
     <p>The analysis cannot be generated yet:</p>
     <ul class="issues">

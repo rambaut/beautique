@@ -189,6 +189,27 @@ export function parseDate(textValue: string): ParsedDate | null {
   return null;
 }
 
+/** The calendar date (yyyy-MM-dd) of the day a decimal year falls in; the inverse of `parseDate`. */
+export function formatCalendarDate(decimalYear: number): string {
+  let year = Math.floor(decimalYear);
+  // the start of a day may be a rounding error short of it
+  let dayOfYear = Math.floor((decimalYear - year) * (isLeapYear(year) ? 366 : 365) + 1e-4);
+  if (dayOfYear >= (isLeapYear(year) ? 366 : 365)) {
+    year++;
+    dayOfYear = 0;
+  }
+  const leap = isLeapYear(year);
+  let month = 0;
+  for (;;) {
+    const monthDays = DAYS_IN_MONTH[month] + (leap && month === 1 ? 1 : 0);
+    if (dayOfYear < monthDays) break;
+    dayOfYear -= monthDays;
+    month++;
+  }
+  const pad = (n: number, width: number): string => String(n).padStart(width, '0');
+  return `${pad(year, 4)}-${pad(month + 1, 2)}-${pad(dayOfYear + 1, 2)}`;
+}
+
 /**
  * Look for a delimited field that parses as a date in every label. Tries the
  * last field, then the first, then the others, for each candidate delimiter.

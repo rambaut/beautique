@@ -1,13 +1,14 @@
 # BEAUtique
 
-BEAUtique designs [BEAST X](https://beast.community) (v10.6+) analyses for genomic epidemiology of virus genomes and writes the BEAST XML file. It is a browser app and a command-line tool built on the same core, and every model it offers is a self-contained module that can be added without touching the rest of the code.
+BEAUtique designs [BEAST X](https://beast.community) (v10.7.0 or later) analyses for genomic epidemiology of virus genomes and writes the BEAST XML file. It is a browser app and a command-line tool built on the same core, and every model it offers is a self-contained module that can be added without touching the rest of the code.
 
 Status: early development. What it covers so far:
 
 - **Data:** FASTA and NEXUS alignments (NEXUS character sets become partitions), and CSV or TSV tables of metadata about the taxa. Tip dates are read from taxon labels or a metadata column.
 - **Partitions:** several alignments, codon-position partitions, and linking or unlinking of substitution models and clocks between partitions, with relative rates estimated for partitions under one clock.
 - **Taxon sets:** named groups of taxa, picked by filtering the taxon labels. Each has its tMRCA logged and can be constrained to be a clade.
-- **Timelines:** named divisions of time into epochs, given as epochs of equal duration, as transition dates, or as times before the most recent sample.
+- **Time scale:** one setting says how times are given: as calendar dates (yyyy-MM-dd), as decimal years, or as time before present (decimal years before the most recent sample). It is used for the transitions of timelines and for the dates of the taxa in the BEAST file.
+- **Timelines:** named divisions of time into epochs, given as epochs of equal duration or as transitions in the time scale. Each is written as an `<epochs>` element, with a parameter of its transition times.
 - **Substitution models:** HKY and GTR, with gamma rate heterogeneity.
 - **Clocks:** strict; uncorrelated relaxed (lognormal, gamma, exponential); local clocks on clades (a rate for each chosen taxon set); local clocks in epochs (a rate for each epoch of a timeline); shrinkage local clock.
 - **Tree priors:** constant-size, exponential-growth and Bayesian skygrid coalescents; birth-death with serial sampling; birth-death-sampling with rates that change between the epochs of a timeline.
@@ -58,7 +59,7 @@ node packages/cli/dist/beautique.js --help
 
 `template` makes a template from a project file: the design without the data. `--ask path` (repeatable) lists the settings to ask for when the template is used; without it the template asks for the analysis name and the chain length. `describe` lists the settings of a template or project with their paths, marks the ones it asks for, and says what the template expects of the data.
 
-`--taxon-set name=pattern` defines a taxon set from the taxa whose labels match a regular expression (or `name=@file` for a file listing them), and `--clade` does the same and constrains the set to be a clade. `--timeline name=spec` defines a timeline: `12x1months` for equal epochs, a comma-separated list of dates, or `ago:0.5,1,2` for times in years before the most recent sample. Settings that refer to a taxon set or timeline take its name.
+`--taxon-set name=pattern` defines a taxon set from the taxa whose labels match a regular expression (or `name=@file` for a file listing them), and `--clade` does the same and constrains the set to be a clade. `--timeline name=spec` defines a timeline: `12x1months` for equal epochs, a comma-separated list of dates, or `ago:0.5,1,2` for times in years before the most recent sample. `--time-scale calendar|decimal|age` sets the time scale: how the dates of the taxa are written in the BEAST file (yyyy-MM-dd, decimal years, or years before the most recent sample), and with `age`, dates in timelines are written as times before the most recent sample. Settings that refer to a taxon set or timeline take its name.
 
 `--metadata file` loads a table (CSV or TSV with a header row; the first column identifies the taxon). `--discrete-trait name=source` and `--continuous-trait name=source,source` add a trait, where a source is the name of a metadata column, or `field:N` for the Nth field of the taxon label (`field:-1` for the last, `field:N:_` to split on `_`). The model of a trait called `name` has the settings `models.trait-name.*`. `--date-column name` reads the sampling dates from a metadata column.
 
@@ -89,7 +90,9 @@ node packages/cli/dist/beautique.js --help
 
 **Taxon set.** A named subset of the taxa, kept in the document so that any model can refer to it. Its name is its XML id. Sets marked as clades are enforced with a monophyly constraint, and the starting tree is built to satisfy them; two such sets must be nested or disjoint.
 
-**Timeline.** A named division of time into epochs, kept in the document so that several models can share it. Whatever way it is given, it resolves to transition times in years before the most recent sample, which is what BEAST's models take. Epoch 1 is the most recent and the last epoch has no end. See `packages/core/src/timeline.ts`.
+**Timeline.** A named division of time into epochs, kept in the document so that several models can share it. Whatever way it is given, it resolves to transition times in years before the most recent sample, which is what BEAST's models take. Epoch 1 is the most recent and the last epoch has no end. Each timeline is written to the BEAST file as an `<epochs>` element (new in BEAST X v10.7.0) in the form it was given: a number of epochs and a duration, calendar dates, or times before the most recent sample. The element holds a parameter of the transition times, `<name>.epochs.times`, for models to use.
+
+**Time scale.** The document's `timeScale` is `calendar`, `decimal` or `age`. It decides how the transitions of timelines are entered in the app and how the date of each taxon is written: `<date value="2020-03-23"/>`, a decimal year running forwards, or a time before the most recent sample running backwards. With calendar dates, a tip date that was not given to the day (a month, a year or a decimal year) is written as a decimal year. See `packages/core/src/timeline.ts`.
 
 **Module.** One model or feature: a substitution model, a clock, a tree prior. A module declares its options, the parameters it introduces with their default priors, the operators on them, and the XML it contributes. The pipeline assembles the contributions in BEAST's block order and writes the priors, operator schedule and logs from what the modules declared.
 
@@ -125,7 +128,7 @@ export default defineModule({
 - `parameters` and `operators` are declarations, not XML: the pipeline writes the priors, the operator schedule and the log columns from them, and they are what the Priors and Operators steps of the app let the user change.
 - `generate` returns XML element trees keyed by section. The sections and the full API are documented in `packages/core/src/module-api.ts`.
 - `refs` publishes reference elements that other modules need, such as `treeModel` or `branchRates`; `ctx.ref(name)` fetches one.
-- `ctx.taxonSet(id)` and `ctx.timeline(id)` turn the value of a reference option into the set's XML id and size, or the timeline's transition times and epoch labels. `packages/modules/src/clock/local-clade.module.ts` and `epoch.module.ts` show both.
+- `ctx.taxonSet(id)` and `ctx.timeline(id)` turn the value of a reference option into the set's XML id and size, or the timeline's transition times, epoch labels and the XML ids of its `<epochs>` element and transition-time parameter. `packages/modules/src/clock/local-clade.module.ts` and `epoch.module.ts` show both.
 - A module in the `trait` slot declares the `traitType` it handles and reads `ctx.trait` for the trait's name, dimension and states. It writes its model in the `traitModel` section, which comes after the tree likelihoods of the sequence data. `packages/modules/src/trait/` has the two built-in ones.
 - A module with gradient-based operators sets `supportsHmc` and returns them from `operators` when `ctx.operatorStrategy` is `hmc`; `packages/modules/src/hmc.ts` has a helper for the operator element. `ctx.priorRef(name)` gives a reference to a parameter's prior for use in a gradient, whatever prior the user has chosen; the prior is then written with an id before the operators. A clock whose operators need gradients of the sequence likelihood publishes the fact `usePreOrder: true`, which the pipeline applies to that clock's tree likelihood. `packages/modules/src/treePrior/skygrid.module.ts` and `clock/uncorrelated.module.ts` are examples.
 - `facts` publishes plain values for other modules, and `ctx.fact(name)` reads one. The birth-death tree priors use it to ask the starting tree for a root below their time of origin.
