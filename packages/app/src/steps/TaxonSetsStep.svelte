@@ -5,7 +5,6 @@
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
 
-  const LIMIT = 400;
   let selectedId = $state<string | null>(null);
   /** The text that selects taxa in each list: those not in the set, and those in it. */
   let filterOutside = $state('');
@@ -249,7 +248,7 @@
             />
           </div>
           <ul class="outside" aria-label="Taxa not in the set">
-            {#each outside.slice(0, LIMIT) as taxon (taxon.key)}
+            {#each outside as taxon (taxon.key)}
               <li>
                 <button
                   class="mono"
@@ -265,7 +264,6 @@
           </ul>
           <h3>Count: <span class="help">{outside.length}</span></h3>
 
-          {#if outside.length > LIMIT}<p class="help">Showing the first {LIMIT} of {outside.length}.</p>{/if}
         </div>
         <div class="between">
           <span class="help" aria-live="polite">{picked.size === 0 ? 'none selected' : `${picked.size} selected`}</span>
@@ -300,7 +298,7 @@
             />
           </div>
           <ul class="inside" aria-label="Taxa in the set">
-            {#each inside.slice(0, LIMIT) as taxon (taxon.key)}
+            {#each inside as taxon (taxon.key)}
               <li>
                 <button
                   class="mono"
@@ -315,7 +313,6 @@
             {/each}
           </ul>
           <h3>Count: <span class="help">{inside.length}</span></h3>
-          {#if inside.length > LIMIT}<p class="help">Showing the first {LIMIT} of {inside.length}.</p>{/if}
         </div>
       </div>
       <!--><p class="help">

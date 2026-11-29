@@ -4,7 +4,6 @@
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
 
-  const LIMIT = 1000;
   const dates = $derived(app.doc.data.dates);
   const sample = $derived(app.labels[0] ?? '');
   const fields = $derived(dates.delimiter === '' ? [sample] : sample.split(dates.delimiter));
@@ -270,7 +269,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each rows.slice(0, LIMIT) as taxon (taxon.key)}
+          {#each rows as taxon (taxon.key)}
             {@const out = excludedKeys.has(taxon.key)}
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <tr
@@ -298,7 +297,6 @@
     </div>
     <p class="help">
       {taxa.length} taxa in the analysis{#if excludedKeys.size > 0}, {excludedKeys.size} excluded{/if}.
-      {#if rows.length > LIMIT}Showing the first {LIMIT} of {rows.length}.{/if}
     </p>
   </section>
 {/if}
