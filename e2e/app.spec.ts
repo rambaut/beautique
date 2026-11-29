@@ -176,6 +176,37 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await expect(page.getByText('71 taxa in total')).toBeVisible();
 
+  // the table of taxa: sort by a column, select by part of a label, and exclude taxa from the analysis
+  await go(page, 'Taxa and dates');
+  const rows = main.locator('table.rows tbody tr');
+  await expect(rows).toHaveCount(71);
+  await expect(rows.first()).toContainText('2009_TVP11767_Trinidad');
+  await page.getByRole('button', { name: 'Date', exact: true }).click();
+  await expect(rows.first()).toContainText('1940');
+  await page.getByRole('button', { name: 'Date', exact: true }).click();
+  await expect(rows.first()).toContainText('2009');
+  await page.getByLabel('Select taxa containing').fill('uganda');
+  await expect(main.getByText('2 selected')).toBeVisible();
+  await page.getByRole('button', { name: 'Exclude 2' }).click();
+  await expect(main.getByText('69 taxa in the analysis, 2 excluded.')).toBeVisible();
+  await expect(preview).toContainText('ntax=69');
+  await expect(preview).not.toContainText('Uganda');
+  // excluded taxa are not offered for taxon sets
+  await go(page, 'Taxon sets');
+  await page.getByRole('button', { name: 'New taxon set' }).click();
+  await expect(page.getByRole('list', { name: 'Taxa not in the set' }).getByRole('listitem')).toHaveCount(69);
+  await page.getByRole('button', { name: 'Delete set1' }).click();
+  // rows are selected by clicking, and excluded taxa can be brought back
+  await go(page, 'Taxa and dates');
+  await page.getByRole('button', { name: 'Used', exact: true }).click();
+  await page.getByRole('button', { name: 'Used', exact: true }).click();
+  await expect(rows.first()).toContainText('excluded');
+  await rows.nth(0).click();
+  await rows.nth(1).click({ modifiers: ['Shift'] });
+  await page.getByRole('button', { name: 'Include 2' }).click();
+  await expect(main.getByText('71 taxa in the analysis.')).toBeVisible();
+  await expect(preview).toContainText('ntax=71');
+
   // a taxon set picked with the filter, and constrained to be a clade
   await go(page, 'Taxon sets');
   await page.getByRole('button', { name: 'New taxon set' }).click();

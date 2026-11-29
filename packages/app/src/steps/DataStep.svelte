@@ -160,7 +160,7 @@
   <section class="card">
     <h2>Taxa</h2>
     <p>
-      <strong>{app.preview.taxa.length}</strong> taxa in total
+      <strong>{app.preview.taxa.length}</strong> taxa in total{#if app.preview.excluded.length > 0}, with {app.preview.excluded.length} more excluded in the Taxa and dates step{/if}
       {#if app.alignments.length + app.tables.length > 1}(the union of all files, linked by the taxon key){/if}.
     </p>
     <div class="field">

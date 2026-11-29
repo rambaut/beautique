@@ -61,6 +61,8 @@ Options for generate:
       --taxon-set <name=pattern>  Define a taxon set: the taxa whose label matches the regular
                             expression, or name=@file for a file with one taxon per line; repeatable
       --clade <name=pattern>    As --taxon-set, and constrain the set to be a clade of the tree
+      --exclude <pattern>   Leave out of the analysis the taxa whose label matches the regular
+                            expression, or @file for a file with one taxon per line; repeatable
       --timeline <name=spec>    Define a timeline; repeatable. The spec is one of:
                               12x1months        12 epochs of 1 month (days, weeks, months, years)
                               2020-03-23,2020-11-05   transitions at these dates
@@ -136,8 +138,8 @@ function splitAssignment(option: string, text: string): [string, string] {
   return [text.slice(0, eq), text.slice(eq + 1)];
 }
 
-async function addTaxonSet(doc: AnalysisDocument, option: string, text: string, monophyletic: boolean): Promise<void> {
-  const [name, pattern] = splitAssignment(option, text);
+/** The keys of the taxa of the analysis that a pattern picks: a regular expression for their labels, or @file listing them. */
+async function matchTaxa(doc: AnalysisDocument, option: string, pattern: string, what: string): Promise<string[]> {
   const taxa = deriveTaxa(doc.data).taxa;
   let keys: string[];
   if (pattern.startsWith('@')) {
@@ -146,7 +148,7 @@ async function addTaxonSet(doc: AnalysisDocument, option: string, text: string, 
     );
     keys = taxa.filter((t) => wanted.has(t.key) || wanted.has(t.label) || wanted.has(t.id)).map((t) => t.key);
     if (keys.length < wanted.size) {
-      console.error(`Warning: ${wanted.size - keys.length} taxa listed for "${name}" are not in the data`);
+      console.error(`Warning: ${wanted.size - keys.length} taxa listed ${what} are not in the data`);
     }
   } else {
     let regex: RegExp;
@@ -158,6 +160,18 @@ async function addTaxonSet(doc: AnalysisDocument, option: string, text: string, 
     keys = taxa.filter((t) => regex.test(t.label)).map((t) => t.key);
   }
   if (keys.length === 0) throw new UsageError(`${option}: no taxa match "${pattern}"`);
+  return keys;
+}
+
+/** Leave taxa out of the analysis. Taxon sets defined afterwards do not see them. */
+async function excludeTaxa(doc: AnalysisDocument, pattern: string): Promise<void> {
+  const keys = await matchTaxa(doc, '--exclude', pattern, 'to exclude');
+  doc.data.excluded = [...new Set([...(doc.data.excluded ?? []), ...keys])];
+}
+
+async function addTaxonSet(doc: AnalysisDocument, option: string, text: string, monophyletic: boolean): Promise<void> {
+  const [name, pattern] = splitAssignment(option, text);
+  const keys = await matchTaxa(doc, option, pattern, `for "${name}"`);
   // a set the template already names keeps its id, so that settings referring to it still do
   const existing = (doc.taxonSets ??= []).find((s) => s.name === name);
   if (existing) {
@@ -225,6 +239,7 @@ async function main(argv: string[]): Promise<number> {
       set: { type: 'string', short: 's', multiple: true },
       'taxon-set': { type: 'string', multiple: true },
       clade: { type: 'string', multiple: true },
+      exclude: { type: 'string', multiple: true },
       timeline: { type: 'string', multiple: true },
       'time-scale': { type: 'string' },
       'date-field': { type: 'string' },
@@ -337,6 +352,7 @@ async function main(argv: string[]): Promise<number> {
     throw new UsageError('--date-delimiter needs --date-field');
   }
 
+  for (const text of values.exclude ?? []) await excludeTaxa(doc, text);
   for (const text of values['taxon-set'] ?? []) await addTaxonSet(doc, '--taxon-set', text, false);
   for (const text of values.clade ?? []) await addTaxonSet(doc, '--clade', text, true);
   for (const text of values.timeline ?? []) addTimeline(doc, text);
@@ -368,7 +384,7 @@ async function main(argv: string[]): Promise<number> {
   const dated = result.taxa.filter((t) => t.date !== undefined);
   const dates = dated.map((t) => t.date as number);
   console.error(
-    `Wrote ${output}: ${result.taxa.length} taxa, ` +
+    `Wrote ${output}: ${result.taxa.length} taxa${result.excluded.length > 0 ? ` (${result.excluded.length} excluded)` : ''}, ` +
       (dated.length > 0
         ? `tip dates ${Math.min(...dates).toFixed(2)} to ${Math.max(...dates).toFixed(2)}`
         : 'no tip dates'),

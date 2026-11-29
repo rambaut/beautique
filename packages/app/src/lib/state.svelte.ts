@@ -222,6 +222,22 @@ class AppState {
     this.doc.timeScale = scale;
   }
 
+  /** Leave taxa out of the analysis, or (with `exclude` false) bring them back. */
+  setExcluded(keys: Iterable<string>, exclude: boolean): void {
+    const excluded = new Set(this.doc.data.excluded ?? []);
+    for (const key of keys) {
+      if (exclude) excluded.add(key);
+      else excluded.delete(key);
+    }
+    this.doc.data.excluded = excluded.size > 0 ? [...excluded] : undefined;
+  }
+
+  /** How many of a taxon set's taxa are in the analysis. */
+  sizeOf(set: TaxonSet): number {
+    const keys = new Set(this.preview.taxa.map((t) => t.key));
+    return set.taxa.filter((key) => keys.has(key)).length;
+  }
+
   get labels(): string[] {
     return this.alignments.flatMap((a) => a.sequences.map((s) => s.label));
   }
@@ -320,6 +336,8 @@ class AppState {
     for (const alignment of this.alignments) attachAlignment(doc, alignment);
     if (this.alignments.length > 0) {
       doc.kind = 'project';
+      // which taxa are excluded goes with the data, not the design
+      doc.data.excluded = $state.snapshot(this.doc.data.excluded);
       if (doc.name === 'analysis') doc.name = this.doc.name;
     }
     this.doc = doc;

@@ -203,7 +203,7 @@
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <tr class:selected={set === selected} onclick={() => show(set.id)}>
               <td><button class="link" onclick={() => show(set.id)}>{set.name || '(no name)'}</button></td>
-              <td class="num">{set.taxa.length}</td>
+              <td class="num">{app.sizeOf(set)}</td>
               <td>{set.monophyletic ? 'constrained' : ''}</td>
               <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(set.id)} aria-label={`Delete ${set.name}`}>Delete</button></td>
             </tr>

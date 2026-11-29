@@ -7,6 +7,7 @@ import {
   defineModule,
   generate,
   listSettings,
+  makeTemplate,
   openSettings,
   linkPartition,
   setCodonScheme,
@@ -379,6 +380,57 @@ end;`;
     expect(generate(doc, registry).issues.map((i) => i.message)).toContain(
       'Partition "geneB" has a site range outside its alignment (1 to 12)',
     );
+  });
+});
+
+describe('excluded taxa', () => {
+  /** The key of the taxon whose label starts with a name. */
+  const keyOf = (doc: AnalysisDocument, name: string): string =>
+    [...generate(doc, registry).taxa, ...generate(doc, registry).excluded].find((t) => t.label.startsWith(`${name}|`))!.key;
+
+  it('leaves excluded taxa and their data out of the file', () => {
+    const doc = project();
+    doc.data.excluded = [keyOf(doc, 'D')];
+    doc.taxonSets = [{ id: 's1', name: 'Liberia', taxa: [keyOf(doc, 'C'), keyOf(doc, 'D')] }];
+    const result = generate(doc, registry);
+    expect(result.issues).toEqual([]);
+    expect(result.taxa.map((t) => t.label)).toEqual(['A|Guinea|2014-03-01', 'B|Guinea|2014-06-15', 'C|Liberia|2014-09-30']);
+    expect(result.excluded.map((t) => t.label)).toEqual(['D|Liberia|2015-01-20']);
+    // the excluded taxon still has its date, for showing in the table of taxa
+    expect(result.excluded[0].datePrecision).toBe('day');
+    const xml = result.xml as string;
+    checkReferences(xml);
+    expect(xml).toContain('ntax=3');
+    expect(xml).not.toContain('D|Liberia');
+    expect(xml).not.toContain('ACGAACGTCA');
+    expect(xml.match(/<sequence>/g)).toHaveLength(3);
+    expect(xml).toMatch(/<taxa id="Liberia">\s*<taxon idref="C\|Liberia\|2014-09-30"\/>\s*<\/taxa>/);
+  });
+
+  it('takes the most recent sample from the taxa that are left', () => {
+    const doc = project();
+    doc.timeScale = 'age';
+    doc.data.excluded = [keyOf(doc, 'D')];
+    const xml = xmlOf(doc);
+    expect(xml).toMatch(/<taxon id="C\|Liberia\|2014-09-30">\s*<date value="0" direction="backwards"/);
+  });
+
+  it('does not complain about an excluded taxon without a date, but does when too few taxa are left', () => {
+    const doc = project(DATED.replace('2015-01-20', 'unknown'));
+    doc.data.dates = { mode: 'labelField', delimiter: '|', field: -1 };
+    expect(generate(doc, registry).issues.some((i) => /No date could be read/.test(i.message))).toBe(true);
+    doc.data.excluded = [keyOf(doc, 'D')];
+    expect(generate(doc, registry).issues).toEqual([]);
+    doc.data.excluded = ['A', 'B', 'C'].map((name) => keyOf(doc, name));
+    expect(generate(doc, registry).issues.map((i) => i.message)).toContain(
+      'Only 1 of 4 taxa are left in the analysis; the others are excluded',
+    );
+  });
+
+  it('is not kept in a template', () => {
+    const doc = project();
+    doc.data.excluded = [keyOf(doc, 'D')];
+    expect(makeTemplate(doc).data.excluded).toBeUndefined();
   });
 });
 

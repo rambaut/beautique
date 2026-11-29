@@ -58,7 +58,7 @@
             checked={Array.isArray(value) && value.includes(set.id)}
             onchange={(e) => toggleSet(set.id, e.currentTarget.checked)}
           />
-          {set.name} <span class="help">{set.taxa.length} taxa</span>
+          {set.name} <span class="help">{app.sizeOf(set)} taxa</span>
         </label>
       {:else}
         <p class="help">

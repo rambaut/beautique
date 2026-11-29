@@ -97,6 +97,8 @@ export interface DataSection {
   dates: DateSpec;
   /** Whether XML taxon ids are the full original label or only the key. */
   taxonIdStyle: TaxonIdStyle;
+  /** Keys of the taxa left out of the analysis: they and their data are not written to the BEAST file. */
+  excluded?: string[];
 }
 
 export interface Taxon {
@@ -273,7 +275,10 @@ export function valueReader(data: DataSection): (taxon: Taxon, source: ValueSour
 }
 
 export interface DerivedTaxa {
+  /** The taxa of the analysis. */
   taxa: Taxon[];
+  /** The taxa in the data that are left out of the analysis. */
+  excluded: Taxon[];
   issues: Issue[];
 }
 
@@ -342,7 +347,11 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
     }
   }
 
-  const taxa = [...byKey.values()];
+  // Excluded taxa are in the data but not in the analysis: nothing about them is a problem.
+  const left = new Set(data.excluded ?? []);
+  const all = [...byKey.values()];
+  const taxa = all.filter((t) => !left.has(t.key));
+  const excluded = all.filter((t) => left.has(t.key));
 
   const ids = new Set<string>();
   for (const taxon of taxa) {
@@ -362,12 +371,12 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
     if (!sourceExists(data, source)) {
       issues.push({ severity: 'error', message: 'Choose the metadata column that holds the sampling dates' });
     }
-    for (const taxon of taxa) {
+    for (const taxon of all) {
       const parsed = parseDate(read(taxon, source) ?? '');
       if (parsed) {
         taxon.date = parsed.value;
         taxon.datePrecision = parsed.precision;
-      } else {
+      } else if (!left.has(taxon.key)) {
         undated.push(taxon.label);
       }
     }
@@ -393,5 +402,5 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
     }
   }
 
-  return { taxa, issues };
+  return { taxa, excluded, issues };
 }

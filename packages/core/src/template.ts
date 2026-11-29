@@ -161,12 +161,12 @@ export interface TemplateOptions {
  * without the data. The partitions of the first alignment are kept, unbound,
  * so a codon-position split carries over; taxon sets keep their names and
  * constraints but lose their taxa, which belong to the data, as does the
- * analysis name. Returns a new document.
+ * analysis name, and the list of excluded taxa. Returns a new document.
  */
 export function makeTemplate(doc: AnalysisDocument, options: TemplateOptions = {}): AnalysisDocument {
   const template: AnalysisDocument = structuredClone({
     ...doc,
-    data: { ...doc.data, alignments: [], tables: [] },
+    data: { ...doc.data, alignments: [], tables: [], excluded: undefined },
   });
   template.kind = 'template';
   // the name usually came from the data; an analysis made with the template takes the name of its own

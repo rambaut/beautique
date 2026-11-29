@@ -79,7 +79,10 @@ export interface GenerateResult {
   /** The XML, present only when there are no errors. */
   xml?: string;
   issues: Issue[];
+  /** The taxa of the analysis. */
   taxa: Taxon[];
+  /** The taxa in the data that are left out of the analysis. */
+  excluded: Taxon[];
   parameters: ResolvedParameter[];
   operators: ResolvedOperator[];
 }
@@ -163,10 +166,13 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   const derived = deriveTaxa(doc.data);
   issues.push(...derived.issues);
   const taxa = derived.taxa;
-  const result: GenerateResult = { issues, taxa, parameters: [], operators: [] };
+  const result: GenerateResult = { issues, taxa, excluded: derived.excluded, parameters: [], operators: [] };
 
   const hasData = doc.data.alignments.length > 0;
   if (!hasData) error('No sequence data has been loaded');
+  else if (taxa.length < 2 && derived.excluded.length > 0) {
+    error(`Only ${taxa.length} of ${taxa.length + derived.excluded.length} taxa are left in the analysis; the others are excluded`);
+  }
 
   const dated = taxa.length > 0 && taxa.every((t) => t.date !== undefined);
   const data: DataSummary = { ntax: taxa.length, hasDates: dated };
@@ -185,7 +191,9 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     if (!hasData) continue;
     const members = [...new Set(set.taxa)].flatMap((key) => taxaByKey.get(key) ?? []);
     setMembers.set(set.id, members);
-    const unknown = new Set(set.taxa).size - members.length;
+    // taxa of the set that are excluded from the analysis are left out of it without comment
+    const excludedKeys = new Set(derived.excluded.map((t) => t.key));
+    const unknown = [...new Set(set.taxa)].filter((key) => !excludedKeys.has(key)).length - members.length;
     if (unknown > 0) {
       issues.push({
         severity: 'warning',
