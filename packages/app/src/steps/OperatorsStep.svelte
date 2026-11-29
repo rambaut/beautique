@@ -11,7 +11,7 @@
   }
 </script>
 
-<section class="card wide">
+<section class="card wide fill">
   <Info corner about="operators">
     Operators propose new values during the MCMC. The weight sets how often each one is used; tuning values are
     adjusted automatically as the chain runs.

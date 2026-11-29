@@ -189,8 +189,6 @@
 {#if app.alignments.length === 0}
   <section class="card"><p>Load sequence data first.</p></section>
 {:else}
-  <!-- the step fits the window: the lists of taxa take the height that is left -->
-  <div class="fit">
   <section class="card">
     <Info corner about="taxon sets">
       A taxon set is a named group of taxa. Each set has the time of its most recent common ancestor logged, and
@@ -217,7 +215,7 @@
   </section>
 
   {#if selected}
-    <section class="card wide editor">
+    <section class="card wide fill long editor">
       <!--><h3>{selected.name}</h3><-->
       <div class="field" class:invalid={problem !== null}>
         <div class="control">
@@ -325,5 +323,4 @@
       </p><-->
     </section>
   {/if}
-  </div>
 {/if}

@@ -59,7 +59,7 @@
   <button class="primary" onclick={() => app.saveTemplate()}>Download {app.fileStem}.template.json</button>
 </section>
 
-<section class="card">
+<section class="card fill">
   <h2>
     Settings to ask for <span class="help">{asked} ticked</span>
     <Info about="the settings to ask for">

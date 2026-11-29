@@ -81,7 +81,7 @@
     {/each}
   </section>
 
-  <section class="card">
+  <section class="card fill">
     <Info corner about="partitions">
       Partitions that share a substitution model or clock estimate one set of parameters for it. Choose "Separate
       copy" to give a partition its own.

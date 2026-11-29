@@ -95,7 +95,7 @@
     {/if}
   </section>
 
-  <section class="card">
+  <section class="card fill">
     <h2>Taxa</h2>
     <table>
       <thead><tr><th>Taxon</th><th class="num">Date (decimal year)</th><th class="num">In the BEAST file</th><th>Precision</th></tr></thead>

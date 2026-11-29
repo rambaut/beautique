@@ -123,7 +123,7 @@
   </section>
 
   {#if selected}
-    <section class="card wide">
+    <section class="card wide fill long">
       <h2>Edit “{selected.name}”</h2>
       <div class="field" class:invalid={problem !== null}>
         <label for="trait-name">Name</label>

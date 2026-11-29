@@ -36,7 +36,7 @@
 </section>
 
 {#if errors.length === 0}
-  <section class="card">
+  <section class="card fill">
     <h2>Priors in this analysis</h2>
     <table>
       <thead><tr><th>Parameter</th><th>Prior</th><th>Description</th></tr></thead>

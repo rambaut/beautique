@@ -847,31 +847,65 @@ table.selectable td.action {
 }
 
 /*
- * A step that fits the window: its last card, the editor, takes the height left under the cards above
- * it and its lists scroll inside it. The editor is no taller than its content needs, and no shorter than
- * a minimum (lists of 18rem); when the window leaves less than that, the whole panel scrolls instead.
+ * The window is filled, not overflowed. The app is the size of the window, down to a minimum below
+ * which the window itself scrolls. Within it, the panel of each step is a column: the card with the
+ * step's long table or editor (.fill) takes the height left by the others and scrolls inside itself, so
+ * the panel only scrolls when that card would be squeezed below its own minimum height.
  */
-.fit {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1fr);
-  height: 100%;
+.shell {
+  min-width: 44rem;
+  min-height: 26rem;
 }
-.fit > .card {
-  align-self: start;
-}
-.fit > .card.editor {
+main {
   display: flex;
   flex-direction: column;
-  max-height: 100%;
-  min-height: 28.5rem;
-  margin-bottom: 0;
 }
-.fit > .card.editor > * {
+main > * {
   flex: none;
 }
-.fit > .card.editor > .picker {
+/* a card that is long (a table of more than a few rows, or an editor) gives way; a short one keeps its height */
+main > .card.fill:has(tbody tr:nth-child(7)),
+main > .card.fill.long {
+  flex: 0 1 auto;
+  min-height: 11rem;
+  margin-bottom: 0;
+  overflow-y: auto;
+}
+/* column headings stay in view while the rows scroll under them */
+main > .card.fill thead th {
+  position: sticky;
+  top: -0.7rem;
+  z-index: 1;
+  background: var(--surface);
+}
+
+/* The taxon set editor: its lists of taxa take the height it is given, and scroll, not the card. */
+main > .card.fill.editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 28.5rem;
+  overflow-y: visible;
+}
+.card.editor > * {
+  flex: none;
+}
+.card.editor > .picker {
   flex: 1 1 auto;
   min-height: 0;
   grid-template-rows: minmax(0, 1fr);
+}
+
+/* the hidden file inputs of the "Open" buttons and the drop zone take no room, wherever they fall */
+label.button,
+.dropzone {
+  position: relative;
+}
+label.button input,
+.dropzone input {
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
