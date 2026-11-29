@@ -373,7 +373,7 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await go(page, 'Tree prior');
   await main.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Tree prior', exact: true }) }).getByLabel('Model', { exact: true }).selectOption('treePrior.episodicBirthDeathSampling');
   await page.getByLabel('Timeline').selectOption({ label: 'eras' });
-  await expect(preview).toContainText('<parameter value="0 13.5479452055 29"/>');
+  await expect(preview).toContainText('<parameter value="0 13.54795 29"/>');
   await expect(preview).toContainText('<coalescentSimulator id="startingTree" height="138">');
 
   await go(page, 'Priors');
