@@ -102,14 +102,16 @@
     birth-death-sampling in epochs, each use one. Several models can share a timeline.
   </Info>
   {#if timelines.length > 0}
-    <table>
-      <thead><tr><th>Name</th><th>Epochs</th><th></th></tr></thead>
+    <table class="selectable">
+      <thead><tr><th>Name</th><th>Epochs</th><th class="action"></th></tr></thead>
       <tbody>
         {#each timelines as timeline (timeline.id)}
-          <tr class:selected={timeline === selected}>
+          <!-- the whole row selects; the name is a button, for the keyboard -->
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+          <tr class:selected={timeline === selected} onclick={() => (selectedId = timeline.id)}>
             <td><button class="link" onclick={() => (selectedId = timeline.id)}>{timeline.name || '(no name)'}</button></td>
             <td>{describe(timeline.id)}</td>
-            <td class="nowrap"><button onclick={() => remove(timeline.id)} aria-label={`Delete ${timeline.name}`}>Delete</button></td>
+            <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(timeline.id)} aria-label={`Delete ${timeline.name}`}>Delete</button></td>
           </tr>
         {/each}
       </tbody>

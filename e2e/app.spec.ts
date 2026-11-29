@@ -180,12 +180,74 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await go(page, 'Taxon sets');
   await page.getByRole('button', { name: 'New taxon set' }).click();
   await page.getByLabel('Name').fill('Trinidad');
-  await page.getByLabel('Show taxa containing').fill('trinidad');
-  await page.getByRole('button', { name: 'Add all 7 shown' }).click();
-  await expect(page.getByRole('list', { name: 'Taxa in the set' }).getByRole('listitem')).toHaveCount(7);
-  await page.getByRole('list', { name: 'Taxa in the set' }).getByRole('button', { name: '1954_U52416_Trinidad54_Trinidad' }).click();
-  await expect(page.getByRole('list', { name: 'Taxa in the set' }).getByRole('listitem')).toHaveCount(6);
-  await page.getByLabel('Constrain these taxa to be a clade').check();
+  // the filter text selects the matching taxa, and the buttons between the lists move the selection
+  const outside = page.getByRole('list', { name: 'Taxa not in the set' });
+  const inside = page.getByRole('list', { name: 'Taxa in the set' });
+  await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
+  await expect(main.getByText('none selected')).toBeVisible();
+  await page.getByLabel('Select taxa not in the set containing').fill('trinidad');
+  await expect(outside.getByRole('listitem')).toHaveCount(71);
+  await expect(outside.getByRole('button', { pressed: true })).toHaveCount(7);
+  await expect(main.getByText('7 selected')).toBeVisible();
+  await page.getByRole('button', { name: 'Add 7' }).click();
+  await expect(inside.getByRole('listitem')).toHaveCount(7);
+  await expect(outside.getByRole('listitem')).toHaveCount(64);
+  // each list has its own box; only one list has a selection, and using one box empties the other
+  await page.getByLabel('Select taxa in the set containing').fill('1979');
+  await expect(inside.getByRole('button', { pressed: true })).toHaveCount(2);
+  await expect(main.getByText('2 selected')).toBeVisible();
+  await page.getByLabel('Select taxa not in the set containing').click();
+  await expect(page.getByLabel('Select taxa in the set containing')).toHaveValue('');
+  await page.getByLabel('Select taxa not in the set containing').fill('brazil');
+  await expect(inside.getByRole('button', { pressed: true })).toHaveCount(0);
+  const brazil = await outside.getByRole('button', { pressed: true }).count();
+  expect(brazil).toBeGreaterThan(0);
+  await expect(main.getByText(`${brazil} selected`)).toBeVisible();
+  // a click in the other list takes the selection there
+  await inside.getByRole('listitem').nth(0).getByRole('button').click({ modifiers: ['ControlOrMeta'] });
+  await expect(outside.getByRole('button', { pressed: true })).toHaveCount(0);
+  await expect(page.getByLabel('Select taxa not in the set containing')).toHaveValue('');
+  await expect(main.getByText('1 selected')).toBeVisible();
+  await inside.getByRole('listitem').nth(0).getByRole('button').click();
+  await expect(main.getByText('none selected')).toBeVisible();
+  // dragging over a list selects the taxa from where the drag starts to where it ends
+  const first = (await outside.getByRole('listitem').nth(1).boundingBox())!;
+  const last = (await outside.getByRole('listitem').nth(4).boundingBox())!;
+  await page.mouse.move(first.x + 20, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(last.x + 20, last.y + last.height / 2, { steps: 5 });
+  await expect(outside.getByRole('button', { pressed: true })).toHaveCount(4);
+  await page.mouse.move(first.x + 20, first.y + first.height * 1.5, { steps: 3 });
+  await page.mouse.up();
+  await expect(outside.getByRole('button', { pressed: true })).toHaveCount(2);
+  await expect(main.getByText('2 selected')).toBeVisible();
+  // moving the pointer afterwards changes nothing, and the keyboard still selects
+  await page.mouse.move(last.x + 20, last.y + last.height / 2);
+  await expect(outside.getByRole('button', { pressed: true })).toHaveCount(2);
+  await outside.getByRole('listitem').nth(6).getByRole('button').press('Enter');
+  await expect(outside.getByRole('button', { pressed: true })).toHaveCount(1);
+  await outside.getByRole('listitem').nth(6).getByRole('button').press('Enter');
+  await expect(main.getByText('none selected')).toBeVisible();
+
+  // one taxon picked with a click and taken out again
+  await inside.getByRole('button', { name: '1954_U52416_Trinidad54_Trinidad' }).click();
+  await expect(inside.getByRole('button', { pressed: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Remove 1' }).click();
+  await expect(inside.getByRole('listitem')).toHaveCount(6);
+  // several picked with shift and ctrl, and a double-click to move one
+  await outside.getByRole('listitem').nth(0).getByRole('button').click();
+  await outside.getByRole('listitem').nth(2).getByRole('button').click({ modifiers: ['Shift'] });
+  await outside.getByRole('listitem').nth(5).getByRole('button').click({ modifiers: ['ControlOrMeta'] });
+  await expect(outside.getByRole('button', { pressed: true })).toHaveCount(4);
+  await page.getByRole('button', { name: 'Add 4' }).click();
+  await expect(inside.getByRole('listitem')).toHaveCount(10);
+  await page.getByRole('button', { name: 'Remove 4' }).click();
+  const moved = (await outside.getByRole('listitem').nth(0).textContent()) as string;
+  await outside.getByRole('button', { name: moved.trim(), exact: true }).dblclick();
+  await expect(inside.getByRole('listitem')).toHaveCount(7);
+  await inside.getByRole('button', { name: moved.trim(), exact: true }).dblclick();
+  await expect(inside.getByRole('listitem')).toHaveCount(6);
+  await page.getByLabel('Constrain to be a clade').check();
   await expect(preview).toContainText('<taxa id="Trinidad">');
   await expect(preview).toContainText('<monophylyStatistic id="monophyly(Trinidad)">');
   await shot('taxon-sets');
@@ -210,6 +272,15 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('cell', { name: '1980-01-01 to 1995-06-15' })).toBeVisible();
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
   await shot('timelines');
+
+  // clicking anywhere on a row selects it; the Delete button is beside the row, not part of it
+  await page.getByRole('button', { name: 'New timeline' }).click();
+  await expect(main.getByRole('heading', { name: 'Edit “timeline2”' })).toBeVisible();
+  await main.getByRole('cell', { name: '3 epochs' }).click();
+  await expect(main.getByRole('heading', { name: 'Edit “eras”' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete timeline2' }).click();
+  await expect(main.getByRole('row')).toHaveCount(2 + 4);
+  await expect(main.getByRole('heading', { name: 'Edit “eras”' })).toBeVisible();
 
   // explanations open from the (i) buttons
   await main.getByTitle('About the time scale').click();

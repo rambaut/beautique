@@ -100,16 +100,18 @@
       sequences. The values come from the taxon labels or from a metadata table loaded in the Data step.
     </Info>
     {#if traits.length > 0}
-      <table>
-        <thead><tr><th>Name</th><th>Type</th><th>Model</th><th></th></tr></thead>
+      <table class="selectable">
+        <thead><tr><th>Name</th><th>Type</th><th>Model</th><th class="action"></th></tr></thead>
         <tbody>
           {#each traits as trait (trait.id)}
             {@const instance = app.doc.components.find((c) => c.id === trait.model)}
-            <tr class:selected={trait === selected}>
+            <!-- the whole row selects; the name is a button, for the keyboard -->
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+            <tr class:selected={trait === selected} onclick={() => (selectedId = trait.id)}>
               <td><button class="link" onclick={() => (selectedId = trait.id)}>{trait.name || '(no name)'}</button></td>
               <td>{trait.type}</td>
               <td>{(instance && registry.get(instance.module)?.label) ?? ''}</td>
-              <td class="nowrap">
+              <td class="action" onclick={(e) => e.stopPropagation()}>
                 <button onclick={() => (removeTrait(app.doc, trait.id), (selectedId = null))} aria-label={`Delete ${trait.name}`}>Delete</button>
               </td>
             </tr>

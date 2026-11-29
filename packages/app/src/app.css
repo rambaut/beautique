@@ -533,19 +533,21 @@ fieldset.checks label.check {
 fieldset.checks .control {
   margin-bottom: 0.3rem;
 }
-tr.selected td {
+tr.selected td:not(.action) {
   background: var(--accent-soft);
 }
 .picker {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.6rem;
 }
 .picker ul {
   list-style: none;
   margin: 0;
   padding: 0.25rem;
-  height: 18rem;
+  /* as tall as its taxa need, or as the window leaves room for (see .fit) */
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -755,4 +757,121 @@ header :focus-visible {
 }
 nav button.current {
   box-shadow: inset 3px 0 0 var(--highlight);
+}
+
+/* roll-over and press effects, so that buttons look like buttons */
+button,
+label.button {
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+button:not(.link):not(.primary):not(.info-button):hover:not(:disabled),
+label.button:hover {
+  background: var(--accent-soft);
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 82%, var(--text));
+  border-color: color-mix(in srgb, var(--accent) 82%, var(--text));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+}
+button.primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 68%, var(--text));
+  box-shadow: none;
+}
+
+/* tables whose rows are chosen by clicking anywhere on them */
+table.selectable tbody tr {
+  cursor: pointer;
+}
+table.selectable tbody tr:not(.selected):hover td:not(.action) {
+  background: var(--code-bg);
+}
+table.selectable button.link {
+  color: inherit;
+  font-weight: 600;
+}
+/* a row's actions sit after the row, outside it: no rule beneath, no highlight, and no part in selecting */
+table.selectable th.action,
+table.selectable td.action {
+  width: 1%;
+  padding: 0 0 0 0.3rem;
+  border-bottom: none;
+  background: none;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* the taxon picker: taxa selected in either list, and the buttons between the lists that move them */
+.picker ul {
+  user-select: none;
+}
+/* between the lists: the number selected, level with the boxes above the lists, and the buttons, centred */
+.picker .between {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 6.5rem;
+}
+.picker .between > .help {
+  line-height: 1.7rem;
+  white-space: nowrap;
+}
+.picker .moves {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.picker .control {
+  flex-wrap: nowrap;
+  margin-bottom: 0.35rem;
+}
+.picker .control input {
+  flex: 1;
+  min-width: 0;
+}
+.picker li button.mono[aria-pressed='true'],
+.picker li button.mono[aria-pressed='true']:not(.link):not(.primary):not(.info-button):hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* the two lists are the same height: that of the longer one */
+.picker > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/*
+ * A step that fits the window: its last card, the editor, takes the height left under the cards above
+ * it and its lists scroll inside it. The editor is no taller than its content needs, and no shorter than
+ * a minimum (lists of 18rem); when the window leaves less than that, the whole panel scrolls instead.
+ */
+.fit {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+}
+.fit > .card {
+  align-self: start;
+}
+.fit > .card.editor {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  min-height: 28.5rem;
+  margin-bottom: 0;
+}
+.fit > .card.editor > * {
+  flex: none;
+}
+.fit > .card.editor > .picker {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
 }
