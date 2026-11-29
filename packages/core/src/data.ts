@@ -217,6 +217,23 @@ export function formatCalendarDate(decimalYear: number, nearest = false): string
 }
 
 /**
+ * The columns of a metadata table that plausibly hold dates: at least nine in ten of their values that
+ * are not blank read as a date (yyyy-MM-dd, yyyy-MM, yyyy or a decimal year such as 2020.5), and at
+ * least one does.
+ * The few that may not allow for entries such as "NA" or "unknown". The column that identifies the
+ * taxon is not one of them.
+ */
+export function dateColumns(table: MetadataTable): string[] {
+  return table.columns.filter((_, index) => {
+    if (index === table.keyColumn) return false;
+    const values = table.rows.map((row) => (row[index] ?? '').trim()).filter((value) => value !== '');
+    // a decimal year has four digits before the point: a latitude such as 10.4 is not taken for one
+    const dates = values.filter((value) => parseDate(value) !== null && !/^\d{1,3}\./.test(value)).length;
+    return dates > 0 && dates >= values.length * 0.9;
+  });
+}
+
+/**
  * Look for a delimited field that parses as a date in every label. Tries the
  * last field, then the first, then the others, for each candidate delimiter.
  */

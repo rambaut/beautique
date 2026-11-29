@@ -16,6 +16,7 @@ import {
   setTraitType,
   type AnalysisDocument,
   type Trait,
+  dateColumns,
 } from '@beautique/core';
 import { createRegistry, defaultTemplate } from '../src/index';
 
@@ -82,6 +83,20 @@ describe('metadata tables', () => {
     expect(looksLikeTable(FASTA)).toBe(false);
     expect(looksLikeTable('#NEXUS\nbegin data;')).toBe(false);
     expect(looksLikeTable('{"a": 1, "b": 2}')).toBe(false);
+  });
+
+  it('finds the columns that plausibly hold dates', () => {
+    const table = project().data.tables![0];
+    // not the taxon column, the host, the coordinates (9.5 is not a decimal year) or the notes
+    expect(dateColumns(table)).toEqual(['sampled']);
+    const mixed = parseTable(
+      'id,year,decimal,month,mostly,rarely,blank,count\n' +
+        Array.from({ length: 10 }, (_, i) => `t${i},20${10 + i},20${10 + i}.5,2020-0${(i % 9) + 1},${i === 0 ? 'NA' : `2020-01-1${i}`},${i < 5 ? 'unknown' : '2020-01-01'},,${i * 7}`).join('\n'),
+      't2',
+      'mixed',
+    );
+    // "mostly" has one entry in ten that is not a date; "rarely" has five; "blank" has none at all
+    expect(dateColumns(mixed)).toEqual(['year', 'decimal', 'month', 'mostly']);
   });
 
   it('links rows to taxa by key or by whole label, and adds or ignores the rest', () => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatCalendarDate, parseOrigin, TIME_SCALES, type DatePrecision, type TimeScale } from '@beautique/core';
+  import { dateColumns, formatCalendarDate, parseOrigin, TIME_SCALES, type DatePrecision, type TimeScale } from '@beautique/core';
   import { SvelteSet } from 'svelte/reactivity';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
@@ -14,6 +14,23 @@
   type DateColumn = 'date' | 'year' | 'age';
   /** The column for the time scale in use. */
   const scaleColumn = $derived<DateColumn>(scale === 'calendar' ? 'date' : scale === 'decimal' ? 'year' : 'age');
+  /**
+   * The metadata columns that can be chosen for the dates: those whose values look like dates, and the
+   * one chosen already whatever it holds. They go by the name of the column alone; where two tables
+   * have a column of the same name, the name of the table is added to tell them apart.
+   */
+  const dateOptions = $derived.by(() => {
+    const options = app.tables.flatMap((table) => {
+      const plausible = new Set(dateColumns(table));
+      return table.columns
+        .filter((column) => plausible.has(column) || (dates.table === table.id && dates.column === column))
+        .map((column) => ({ table, column, value: JSON.stringify([table.id, column]) }));
+    });
+    return options.map((option) => ({
+      value: option.value,
+      label: options.some((other) => other !== option && other.column === option.column) ? `${option.column} (${option.table.name})` : option.column,
+    }));
+  });
   /** The precision of the date of the most recent sample. */
   const mostRecentPrecision = $derived(dated.find((t) => t.date === range?.max)?.datePrecision);
   /** Why the origin as typed cannot be used, if it cannot. */
@@ -219,7 +236,10 @@
     {#if dates.mode === 'column'}
       <div class="field">
         <label for="date-column">Date column</label>
-        <Info about="the date column">Dates may be yyyy-MM-dd, yyyy-MM, yyyy or a decimal year.</Info>
+        <Info about="the date column">
+          Only the metadata columns whose values look like dates are offered: yyyy-MM-dd, yyyy-MM, yyyy or a
+          decimal year.
+        </Info>
         <div class="control">
           <select
             id="date-column"
@@ -230,11 +250,9 @@
               dates.column = column;
             }}
           >
-            <option value="">Choose…</option>
-            {#each app.tables as table (table.id)}
-              {#each table.columns as column (column)}
-                <option value={JSON.stringify([table.id, column])}>{column} ({table.name})</option>
-              {/each}
+            <option value="">{dateOptions.length === 0 ? 'No column of dates' : 'Choose…'}</option>
+            {#each dateOptions as option (option.value)}
+              <option value={option.value}>{option.label}</option>
             {/each}
           </select>
         </div>

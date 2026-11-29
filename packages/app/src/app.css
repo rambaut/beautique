@@ -1018,13 +1018,31 @@ th button.sort .arrow {
 table.rows {
   table-layout: fixed;
 }
-table.rows th:first-child {
-  width: 34%;
+/*
+ * The date columns are each wide enough for their values on one line. The first column, of taxon names,
+ * takes what is left and cuts long names short; the table is never so narrow that it has no room.
+ */
+table.rows {
+  min-width: 33rem;
 }
-table.rows th:nth-child(2),
-table.rows th:nth-child(3),
+table.rows th:nth-child(2) {
+  width: 6.4rem; /* 2020-03-23 */
+}
+table.rows th:nth-child(3) {
+  width: 5.8rem; /* 2020.2240 */
+}
 table.rows th:nth-child(4) {
-  width: 13%;
+  width: 4.6rem;
+}
+table.rows th:nth-child(5) {
+  width: 5.6rem;
+}
+table.rows th:nth-child(6) {
+  width: 5rem;
+}
+table.rows td.num,
+table.rows th {
+  white-space: nowrap;
 }
 /* the heading of the date column for the time scale in use */
 table.rows th.written {
@@ -1145,8 +1163,33 @@ main > .message.dismissable {
 
 /* a long name in a table is cut short with an ellipsis, not wrapped; the whole name is in its tooltip */
 td.truncate {
-  max-width: 14rem;
+  /* no width of its own, so the column takes what the others leave and gives way when the table is narrow */
+  max-width: 0;
+  width: 26%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* menus in a table are no wider than they need to be, so that the table fits a narrow card */
+td select {
+  max-width: 9.5rem;
+  text-overflow: ellipsis;
+}
+
+/*
+ * A table that may be wider than its card scrolls sideways in a strip of its own. The card itself does
+ * not scroll, so it is always as tall as what is in it, with no scrollbar of its own.
+ */
+.table-scroll {
+  overflow-x: auto;
+}
+.card:has(> .table-scroll) {
+  overflow: visible;
+}
+td input.short {
+  width: 4rem;
+}
+td select {
+  max-width: 8rem;
 }

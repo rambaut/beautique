@@ -42,7 +42,9 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await go(page, 'Taxa and dates');
   await page.getByLabel('Tip dates').selectOption('column');
   await expect(main.getByText('Choose the metadata column that holds the sampling dates')).toHaveCount(0);
-  await page.getByLabel('Date column').selectOption({ label: 'year (YFV_metadata)' });
+  // only the column that holds dates is offered, by its name alone
+  await expect(page.getByLabel('Date column').locator('option')).toHaveText(['Choose…', 'year']);
+  await page.getByLabel('Date column').selectOption({ label: 'year' });
   await expect(page.getByText('71 of 71 taxa dated, from 1940.000 to 2009.000')).toBeVisible();
 
   // a discrete trait from a metadata column
