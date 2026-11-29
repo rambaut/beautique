@@ -38,7 +38,7 @@ test('import a FASTA file, adjust settings and download the XML', async ({ page 
   await expect(page.getByText('71 taxa in total')).toBeVisible();
   await expect(page.locator('.doc-name')).toHaveText('YFV');
 
-  await go(page, 'Samples and dates');
+  await go(page, 'Taxa and dates');
   await expect(page.getByText('71 of 71 taxa dated, from 1940.000 to 2009.000')).toBeVisible();
 
   // a conditional field appears only when its condition holds, and is validated

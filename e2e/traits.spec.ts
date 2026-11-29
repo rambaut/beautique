@@ -39,7 +39,7 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await shot('metadata');
 
   // dates from a metadata column give the same dates as the labels
-  await go(page, 'Samples and dates');
+  await go(page, 'Taxa and dates');
   await page.getByLabel('Tip dates').selectOption('column');
   await expect(main.getByText('Choose the metadata column that holds the sampling dates')).toHaveCount(0);
   await page.getByLabel('Date column').selectOption({ label: 'year (YFV_metadata)' });

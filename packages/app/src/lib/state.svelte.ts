@@ -80,7 +80,7 @@ export const STEPS: { id: StepId; label: string; guided?: 'also' | 'only' }[] = 
   { id: 'start', label: 'Template', guided: 'also' },
   { id: 'data', label: 'Data', guided: 'also' },
   { id: 'settings', label: 'Settings', guided: 'only' },
-  { id: 'dates', label: 'Samples and dates' },
+  { id: 'dates', label: 'Taxa and dates' },
   { id: 'taxonSets', label: 'Taxon sets' },
   { id: 'timelines', label: 'Timelines' },
   { id: 'traits', label: 'Traits' },

@@ -116,7 +116,7 @@
       Metadata
       <Info about="metadata">
         The taxon column holds the taxon key or the whole taxon label. The other columns can be used for sampling
-        dates (Samples and dates step) and traits (Traits step).
+        dates (Taxa and dates step) and traits (Traits step).
       </Info>
     </h2>
     <table>

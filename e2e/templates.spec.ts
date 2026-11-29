@@ -98,7 +98,7 @@ test('start from a built-in template and answer only what it asks for', async ({
   await expect(main.getByText('Trait "location" (discrete) from field 2 of the taxon labels, split on "|"')).toBeVisible();
   await go(page, 'Generate');
   await main.getByRole('button', { name: /^No date could be read from 71 of 71 taxon labels/ }).click();
-  await expect(page.getByRole('heading', { name: 'Samples and dates', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Taxa and dates', level: 1 })).toBeVisible();
   await expect(steps).toHaveCount(15);
 
   expect(problems).toEqual([]);
