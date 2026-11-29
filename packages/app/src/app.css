@@ -1032,3 +1032,27 @@ table.rows td.name {
 table.rows tbody tr {
   transition: none;
 }
+
+/* a message that can be cleared: a circled cross sits after it */
+p.message.dismissable {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0.4rem 0;
+}
+button.dismiss {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border-radius: 50%;
+  border-color: var(--error);
+  color: var(--error);
+  font-size: 0.9rem;
+  line-height: 1;
+}
+button.dismiss:not(.link):not(.primary):not(.info-button):hover:not(:disabled) {
+  background: var(--error);
+  border-color: var(--error);
+  color: var(--surface);
+}

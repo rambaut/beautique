@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app, STEPS, type StepId } from './lib/state.svelte';
+  import ErrorMessage from './lib/ErrorMessage.svelte';
   import DataStep from './steps/DataStep.svelte';
   import DatesStep from './steps/DatesStep.svelte';
   import GenerateStep from './steps/GenerateStep.svelte';
@@ -75,7 +76,9 @@
   <main>
     <!-- the step is named by its tab; the heading is kept for screen readers -->
     <h1 class="visually-hidden">{title}</h1>
-    {#if app.importError && app.step !== 'data'}<p class="message" role="alert">{app.importError}</p>{/if}
+    {#if app.step !== 'data' && app.step !== 'start'}
+      <ErrorMessage message={app.importError} ondismiss={() => (app.importError = null)} />
+    {/if}
     {#if app.step === 'start'}
       <StartStep />
     {:else if app.step === 'settings'}

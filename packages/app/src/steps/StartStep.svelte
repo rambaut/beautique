@@ -2,6 +2,7 @@
   import { SLOT_LABELS } from '@beautique/core';
   import { builtinTemplates, type BuiltinTemplate } from '@beautique/modules';
   import { app } from '../lib/state.svelte';
+  import ErrorMessage from '../lib/ErrorMessage.svelte';
   import Info from '../lib/Info.svelte';
 
   const templates = builtinTemplates.map((t) => ({ ...t, description: t.make().template?.description ?? '' }));
@@ -43,7 +44,7 @@
       </li>
     {/each}
   </ul>
-  {#if app.importError}<p class="message" role="alert">{app.importError}</p>{/if}
+  <ErrorMessage message={app.importError} ondismiss={() => (app.importError = null)} />
   <div class="control">
     <label class="button">
       Open a template file
@@ -69,7 +70,7 @@
     </label>
   </div>
   <p class="help">A module is a program that runs in this page. Load only files from people you trust.</p>
-  {#if app.moduleError}<p class="message" role="alert">{app.moduleError}</p>{/if}
+  <ErrorMessage message={app.moduleError} ondismiss={() => (app.moduleError = null)} />
   {#if app.moduleFiles.length > 0}
     <table>
       <thead><tr><th>Module</th><th>Kind</th><th>File</th></tr></thead>

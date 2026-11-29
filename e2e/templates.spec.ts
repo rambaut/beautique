@@ -115,6 +115,9 @@ test('load a module file, save the design as a template and use the template', a
   // a file that is not a module is refused with a reason
   await page.getByLabel('Load module files').setInputFiles({ name: 'broken.js', mimeType: 'text/javascript', buffer: Buffer.from('export const x = 1;') });
   await expect(main.getByRole('alert')).toContainText('broken.js: Not a BEAUtique module file');
+  // the message can be cleared with the button beside it
+  await main.getByRole('button', { name: 'Dismiss this message' }).click();
+  await expect(main.getByRole('alert')).toHaveCount(0);
   await page.getByLabel('Load module files').setInputFiles('examples/modules/tn93.module.js');
   await expect(main.getByRole('row', { name: /TN93 substitution\.tn93 Substitution model tn93\.module\.js/ })).toBeVisible();
   await expect(main.getByRole('alert')).toHaveCount(0);

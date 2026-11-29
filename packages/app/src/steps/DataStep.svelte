@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AlignmentData, MetadataTable } from '@beautique/core';
   import { app } from '../lib/state.svelte';
+  import ErrorMessage from '../lib/ErrorMessage.svelte';
   import Info from '../lib/Info.svelte';
   import TemplateNeeds from '../lib/TemplateNeeds.svelte';
 
@@ -66,7 +67,7 @@
     <strong>Choose FASTA, NEXUS, CSV or TSV files</strong> or drop them here
     <span class="help">FASTA or NEXUS alignments; CSV or TSV tables of metadata.</span>
   </label>
-  {#if app.importError}<p class="message" role="alert">{app.importError}</p>{/if}
+  <ErrorMessage message={app.importError} ondismiss={() => (app.importError = null)} />
 
   {#if app.alignments.length > 0}
     <table>

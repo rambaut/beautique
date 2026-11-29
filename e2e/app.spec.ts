@@ -32,6 +32,11 @@ test('import a FASTA file, adjust settings and download the XML', async ({ page 
   await page.goto('/');
   await go(page, 'Data');
   await expect(page.getByRole('heading', { name: 'Data', level: 1 })).toBeVisible();
+  // a file that cannot be read gives a message, which stays until it is dismissed
+  await page.locator('.dropzone input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('nothing to see') });
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+  await page.getByRole('main').getByRole('button', { name: 'Dismiss this message' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   await expect(page.getByLabel('XML preview').getByText('No sequence data has been loaded')).toBeVisible();
 
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
