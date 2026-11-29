@@ -196,6 +196,16 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('columnheader', { name: 'Age' })).toHaveClass(/written/);
   await expect(main.getByRole('columnheader', { name: 'Date' })).not.toHaveClass(/written/);
   await page.getByLabel('Times are given as').selectOption('calendar');
+  // an origin stands as the present: ages are counted from it, and it is written as a date at the top
+  await page.getByLabel('Origin').fill('2008-06-01');
+  await expect(main.getByText('The origin cannot be before the most recent sample')).toBeVisible();
+  await page.getByLabel('Origin').fill('2010-01-01');
+  await expect(main.getByText('The origin cannot be before the most recent sample')).toHaveCount(0);
+  await expect(rows.first().getByRole('cell').nth(3)).toHaveText('70');
+  await expect(preview).toContainText('<date id="origin" value="2010-01-01"/>');
+  await page.getByLabel('Origin').fill('');
+  await expect(rows.first().getByRole('cell').nth(3)).toHaveText('69');
+  await expect(preview).not.toContainText('id="origin"');
   await page.getByLabel('Select taxa containing').fill('uganda');
   await expect(main.getByText('2 selected')).toBeVisible();
   await page.getByRole('button', { name: 'Exclude 2' }).click();
@@ -204,9 +214,9 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(preview).not.toContainText('Uganda');
   // excluded taxa are not offered for taxon sets
   await go(page, 'Taxon sets');
-  await page.getByRole('button', { name: 'New taxon set' }).click();
+  await page.getByRole('button', { name: 'Add taxon set' }).click();
   await expect(page.getByRole('list', { name: 'Taxa not in the set' }).getByRole('listitem')).toHaveCount(69);
-  await page.getByRole('button', { name: 'Delete set1' }).click();
+  await page.getByRole('button', { name: 'Remove set1' }).click();
   // rows are selected by clicking, and excluded taxa can be brought back
   await go(page, 'Taxa and dates');
   await page.getByRole('button', { name: 'Status', exact: true }).click();
@@ -220,12 +230,12 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
 
   // a taxon set picked with the filter, and constrained to be a clade
   await go(page, 'Taxon sets');
-  await page.getByRole('button', { name: 'New taxon set' }).click();
+  await page.getByRole('button', { name: 'Add taxon set' }).click();
   await page.getByLabel('Name').fill('Trinidad');
   // the filter text selects the matching taxa, and the buttons between the lists move the selection
   const outside = page.getByRole('list', { name: 'Taxa not in the set' });
   const inside = page.getByRole('list', { name: 'Taxa in the set' });
-  await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Add →' })).toBeDisabled();
   await expect(main.getByText('none selected')).toBeVisible();
   await page.getByLabel('Select taxa not in the set containing').fill('trinidad');
   await expect(outside.getByRole('listitem')).toHaveCount(71);
@@ -302,7 +312,7 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
 
   // a timeline with two transition dates
   await go(page, 'Timelines');
-  await page.getByRole('button', { name: 'New timeline' }).click();
+  await page.getByRole('button', { name: 'Add timeline' }).click();
   await page.getByLabel('Name').fill('eras');
   await page.getByLabel('Epochs are given as').selectOption('dates');
   await page.getByRole('button', { name: 'Add a date' }).click();
@@ -315,14 +325,14 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
   await shot('timelines');
 
-  // clicking anywhere on a row selects it; the Delete button is beside the row, not part of it
-  await page.getByRole('button', { name: 'New timeline' }).click();
-  await expect(main.getByRole('heading', { name: 'Edit “timeline2”' })).toBeVisible();
+  // clicking anywhere on a row selects it; the Remove button is beside the row, not part of it
+  await page.getByRole('button', { name: 'Add timeline' }).click();
+  await expect(page.getByLabel('Name')).toHaveValue('timeline2');
   await main.getByRole('cell', { name: '3 epochs' }).click();
-  await expect(main.getByRole('heading', { name: 'Edit “eras”' })).toBeVisible();
-  await page.getByRole('button', { name: 'Delete timeline2' }).click();
+  await expect(page.getByLabel('Name')).toHaveValue('eras');
+  await page.getByRole('button', { name: 'Remove timeline2' }).click();
   await expect(main.getByRole('row')).toHaveCount(2 + 4);
-  await expect(main.getByRole('heading', { name: 'Edit “eras”' })).toBeVisible();
+  await expect(page.getByLabel('Name')).toHaveValue('eras');
 
   // the time scale is chosen in the Taxa and dates step; explanations open from the (i) buttons
   await expect(main.getByText('Times are given as calendar dates')).toBeVisible();

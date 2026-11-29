@@ -112,19 +112,19 @@
               <td>{trait.type}</td>
               <td>{(instance && registry.get(instance.module)?.label) ?? ''}</td>
               <td class="action" onclick={(e) => e.stopPropagation()}>
-                <button onclick={() => (removeTrait(app.doc, trait.id), (selectedId = null))} aria-label={`Delete ${trait.name}`}>Delete</button>
+                <button onclick={() => (removeTrait(app.doc, trait.id), (selectedId = null))} aria-label={`Remove ${trait.name}`}>Remove</button>
               </td>
             </tr>
           {/each}
         </tbody>
       </table>
     {/if}
-    <p><button class="primary" onclick={add}>New trait</button></p>
+    <p><button class="primary" onclick={add}>Add trait</button></p>
   </section>
 
   {#if selected}
     <section class="card wide fill long">
-      <h2>Edit “{selected.name}”</h2>
+      <!--><h2>Edit “{selected.name}”</h2><-->
       <div class="field" class:invalid={problem !== null}>
         <label for="trait-name">Name</label>
         <div class="control">

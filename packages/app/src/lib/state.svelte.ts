@@ -22,6 +22,7 @@ import {
   type SchemaRefs,
   type TaxonSet,
   convertTimeline,
+  parseOrigin,
   timeScaleOf,
   type Timeline,
   type TimeScale,
@@ -210,6 +211,21 @@ class AppState {
     return Math.max(...taxa.map((t) => t.date as number));
   }
 
+  /**
+   * The origin of the time scale in decimal years, when one is set and in use: the tips are dated and
+   * it is not before the most recent of them.
+   */
+  get origin(): number | undefined {
+    const origin = parseOrigin(this.doc.timeOrigin).origin;
+    const mostRecent = this.mostRecent;
+    return origin && mostRecent !== undefined && origin.value >= mostRecent ? origin.value : undefined;
+  }
+
+  /** The date that ages and epochs are counted back from: the origin, or the most recent sample. */
+  get present(): number | undefined {
+    return this.origin ?? this.mostRecent;
+  }
+
   /** How times are given in the timelines and in the dates of the taxa in the BEAST file. */
   get timeScale(): TimeScale {
     return timeScaleOf(this.doc);
@@ -217,8 +233,8 @@ class AppState {
 
   /** Change the time scale, and give the transitions of the timelines in the new one where that can be done. */
   setTimeScale(scale: TimeScale): void {
-    const mostRecent = this.mostRecent;
-    this.doc.timelines = this.timelines.map((t) => convertTimeline($state.snapshot(t), scale, mostRecent));
+    const present = this.present;
+    this.doc.timelines = this.timelines.map((t) => convertTimeline($state.snapshot(t), scale, present));
     this.doc.timeScale = scale;
   }
 

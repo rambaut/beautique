@@ -169,6 +169,8 @@ export function makeTemplate(doc: AnalysisDocument, options: TemplateOptions = {
     data: { ...doc.data, alignments: [], tables: [], excluded: undefined },
   });
   template.kind = 'template';
+  // the origin is a date that goes with the data
+  delete template.timeOrigin;
   // the name usually came from the data; an analysis made with the template takes the name of its own
   template.name = 'analysis';
   const first = doc.partitions[0]?.alignment ?? null;

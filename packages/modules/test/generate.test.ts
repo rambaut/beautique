@@ -434,6 +434,94 @@ describe('excluded taxa', () => {
   });
 });
 
+describe('the origin of the time scale', () => {
+  // the most recent sample is 2015-01-20
+  const withOrigin = (origin: string): AnalysisDocument => {
+    const doc = project();
+    doc.timeOrigin = origin;
+    doc.timelines = [
+      { id: 't1', name: 'eras', kind: 'dates', dates: ['2014-07-01', '2014-12-01'] },
+      { id: 't2', name: 'quarters', kind: 'regular', epochCount: 3, duration: 3, units: 'months' },
+      { id: 't3', name: 'ago', kind: 'heights', heights: [0.5, 0.25] },
+      { id: 't4', name: 'mixed', kind: 'dates', dates: ['2014.5', '2014-12-01'] },
+    ];
+    return doc;
+  };
+
+  it('is written as a date at the top, and the epochs are counted back from it', () => {
+    const xml = xmlOf(withOrigin('2015-03-01'));
+    checkReferences(xml);
+    expect(xml).toContain('<date id="origin" value="2015-03-01"/>');
+    expect(xml.indexOf('<date id="origin"')).toBeLessThan(xml.indexOf('<taxa id="taxa">'));
+    // the taxa keep their dates
+    expect(xml).toContain('<date value="2015-01-20"/>');
+    expect(xml).toContain('<epochs id="quarters.epochs" epochCount="3" duration="3" units="months" origin="2015-03-01">');
+    expect(xml).toContain('<epochs id="ago.epochs" transitionTimes="0.25 0.5" units="years" origin="2015-03-01">');
+    // dates are where they are, whatever the origin
+    expect(xml).toContain('<epochs id="eras.epochs" transitionTimes="2014-12-01 2014-07-01">');
+    expect(xml).toMatch(/<epochs id="mixed.epochs" origin="2015-03-01">\s*<date value="2014-12-01"\/>/);
+  });
+
+  it('moves the heights that models are given: they are from the most recent sample', () => {
+    const doc = withOrigin('2015-03-01');
+    setSetting(doc, registry, 'models.clock.module', 'clock.epoch');
+    setSetting(doc, registry, 'models.clock.timeline', 'ago');
+    const xml = xmlOf(doc);
+    // the origin is 40 days after the most recent sample, so 0.25 and 0.5 years before it are 40 days less
+    const heights = [...xml.matchAll(/<epoch transitionTime="([^"]+)">/g)].map((m) => Number(m[1]));
+    expect(heights).toEqual([0.25 - 40 / 365, 0.5 - 40 / 365].map((h) => Number(h.toFixed(5))));
+  });
+
+  it('is the present for times before present', () => {
+    const doc = withOrigin('2015.2');
+    doc.timeScale = 'age';
+    const xml = xmlOf(doc);
+    expect(xml).toContain('<date id="origin" value="0" direction="backwards" units="years"/>');
+    // the most recent sample, 2015-01-20, is 0.14795 years before 2015.2
+    expect(xml).toMatch(/<taxon id="D\|Liberia\|2015-01-20">\s*<date value="0.14795" direction="backwards" units="years"\/>/);
+    expect(xml).toContain('<epochs id="ago.epochs" transitionTimes="0.25 0.5" units="years" origin="0">');
+    // a date in a timeline is written as a time before the origin
+    expect(xml).toContain('<epochs id="eras.epochs" transitionTimes="0.28493 0.70411" units="years" origin="0">');
+  });
+
+  it('is written as a decimal year with decimal years', () => {
+    const doc = withOrigin('2015-03-01');
+    doc.timeScale = 'decimal';
+    const xml = xmlOf(doc);
+    expect(xml).toContain('<date id="origin" value="2015.16164" direction="forwards" units="years"/>');
+    expect(xml).toContain('<epochs id="quarters.epochs" epochCount="3" duration="3" units="months" origin="2015.16164">');
+  });
+
+  it('cannot be before the most recent sample, or put a transition after it', () => {
+    const early = project();
+    early.timeOrigin = '2014-12-25';
+    expect(generate(early, registry).issues.map((i) => i.message)).toEqual([
+      'The origin date (2014-12-25) is before the date of the most recent sample (2015.05205); it must be the same or later',
+    ]);
+    early.timeOrigin = 'next year';
+    expect(generate(early, registry).issues[0].message).toBe('The origin date "next year" is not a date (use yyyy-MM-dd or a decimal year)');
+
+    const late = withOrigin('2016-01-01');
+    setSetting(late, registry, 'models.clock.module', 'clock.epoch');
+    setSetting(late, registry, 'models.clock.timeline', 'ago');
+    expect(generate(late, registry).issues.map((i) => i.message).join(' ')).toContain(
+      'the first transition is not before the most recent sample (transitions are counted back from the origin)',
+    );
+    // without an origin nothing is added
+    expect(xmlOf(project())).not.toContain('origin');
+  });
+
+  it('is not kept in a template, and is left unused without dates', () => {
+    const doc = withOrigin('2015-03-01');
+    expect(makeTemplate(doc).timeOrigin).toBeUndefined();
+    const undated = project(UNDATED);
+    undated.timeOrigin = '2015-03-01';
+    const result = generate(undated, registry);
+    expect(result.issues.map((i) => i.message)).toContain('The origin date is not used, because the tips are not dated');
+    expect(result.xml).not.toContain('id="origin"');
+  });
+});
+
 describe('time scales and epochs', () => {
   const withTimelines = (): AnalysisDocument => {
     const doc = project();

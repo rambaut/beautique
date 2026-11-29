@@ -33,7 +33,17 @@ import { priorElement, priorElementName, validatePrior } from './priors';
 import type { ModuleRegistry } from './registry';
 import { resolveOptions, validateOptions, type OptionValues } from './schema';
 import { nameProblem, nestTaxonSets, type TaxonSetInfo } from './taxonsets';
-import { epochsForm, resolveTimeline, taxonDateAttributes, TIME_SCALES, type TimelineResolution } from './timeline';
+import {
+  epochsForm,
+  originDateAttributes,
+  parseOrigin,
+  resolveTimeline,
+  roundTime,
+  taxonDateAttributes,
+  TIME_SCALES,
+  type TimelineResolution,
+  type TimeOrigin,
+} from './timeline';
 import { resolveTrait, type ResolvedTrait } from './traits';
 import { comment, el, formatNumbers, nodes, ref, serialize, type XmlElement, type XmlNode } from './xml';
 
@@ -243,13 +253,30 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     }
   }
 
+  // ---- the origin of the time scale --------------------------------------------
+  // A date that stands as the present. It is used only when the tips are dated and it is not before the most recent of them.
+  let origin: TimeOrigin | undefined;
+  const readOrigin = parseOrigin(doc.timeOrigin);
+  if (readOrigin.problem) error(`The origin date ${readOrigin.problem}`);
+  else if (readOrigin.origin && hasData) {
+    if (data.dateRange === undefined) {
+      issues.push({ severity: 'warning', message: 'The origin date is not used, because the tips are not dated' });
+    } else if (roundTime(readOrigin.origin.value) < roundTime(data.dateRange.max)) {
+      error(
+        `The origin date (${(doc.timeOrigin as string).trim()}) is before the date of the most recent sample (${roundTime(data.dateRange.max)}); it must be the same or later`,
+      );
+    } else {
+      origin = readOrigin.origin;
+    }
+  }
+
   const timelineCache = new Map<string, TimelineResolution>();
   const timelineOf = (id: unknown): TimelineResolution => {
     const timeline = (doc.timelines ?? []).find((t) => t.id === id);
     if (!timeline) return { problems: ['choose a timeline'] };
     let resolution = timelineCache.get(timeline.id);
     if (!resolution) {
-      resolution = resolveTimeline(timeline, data.dateRange?.max);
+      resolution = resolveTimeline(timeline, data.dateRange?.max, origin?.value);
       timelineCache.set(timeline.id, resolution);
     }
     return resolution;
@@ -661,6 +688,12 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
 
     const writtenTraits = traits.flatMap((t) => resolvedTraits.get(t.id) ?? []);
     const latestDate = Math.max(...taxa.flatMap((t) => t.date ?? []));
+    if (origin) {
+      top.push(
+        comment('The origin of the time scale: the date that stands as the present, from which ages and epochs are counted back'),
+        el('date', { id: 'origin', ...originDateAttributes(origin, timeScale) }),
+      );
+    }
     top.push(
       comment(`The list of taxa to be analysed. ntax=${taxa.length}`),
       el(
@@ -673,7 +706,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
             [
               t.date === undefined
                 ? []
-                : el('date', taxonDateAttributes(t.date, t.datePrecision, timeScale, latestDate)),
+                : el('date', taxonDateAttributes(t.date, t.datePrecision, timeScale, origin?.value ?? latestDate)),
               writtenTraits.map((trait) => el('attr', { name: trait.name }, [
                   trait.values.get(t.key) ??
                     (trait.type === 'continuous' ? new Array(trait.dimension).fill('NA').join(' ') : '?'),
@@ -693,12 +726,12 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     for (const timeline of doc.timelines ?? []) {
       const resolved = timelineOf(timeline.id).timeline;
       if (!resolved) continue;
-      const form = epochsForm(timeline, resolved, timeScale, data.dateRange?.max);
+      const form = epochsForm(timeline, resolved, timeScale, data.dateRange?.max, origin);
       const attributes: Record<string, string | number> =
         form.form === 'regular'
-          ? { epochCount: form.epochCount, duration: form.duration, units: form.units }
+          ? { epochCount: form.epochCount, duration: form.duration, units: form.units, ...(form.origin ? { origin: form.origin } : {}) }
           : form.form === 'heights'
-            ? { transitionTimes: form.heights.join(' '), units: 'years' }
+            ? { transitionTimes: form.heights.join(' '), units: 'years', ...(form.origin ? { origin: form.origin } : {}) }
             : form.form === 'calendar'
               ? { transitionTimes: form.dates.join(' ') }
               : { origin: form.origin };
@@ -706,7 +739,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
         comment(
           `Timeline "${timeline.name}": ${resolved.epochs.length} epochs, with epoch 1 the most recent. ` +
             (form.form === 'regular' || form.form === 'heights'
-              ? 'Transition times are counted back from the most recent sample'
+              ? `Transition times are counted back from ${origin ? 'the origin' : 'the most recent sample'}`
               : 'Transitions are at these dates'),
         ),
         el('epochs', { id: resolved.epochsId, ...attributes }, [

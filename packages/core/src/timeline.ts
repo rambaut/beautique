@@ -37,15 +37,45 @@ export const TIME_SCALES: Record<TimeScale, { label: string; help: string }> = {
 
 export const DEFAULT_TIME_SCALE: TimeScale = 'calendar';
 
+/**
+ * The origin of the time scale: a date that stands as the present, in place of the date of the most
+ * recent sample. Ages, and the transitions of timelines that are counted back, are counted from it.
+ */
+export interface TimeOrigin {
+  /** The date as a decimal year. */
+  value: number;
+  /** The date as yyyy-MM-dd, when it was given as a calendar date. */
+  calendar?: string;
+}
+
+/** Read an origin as typed: a calendar date or a decimal year. Blank text is no origin. */
+export function parseOrigin(text: string | undefined): { origin?: TimeOrigin; problem?: string } {
+  const value = (text ?? '').trim();
+  if (value === '') return {};
+  const parsed = /^\d{4}-\d{1,2}$/.test(value) ? null : parseDate(value);
+  if (!parsed) return { problem: `"${value}" is not a date (use yyyy-MM-dd or a decimal year)` };
+  return { origin: { value: parsed.value, ...(parsed.precision === 'day' ? { calendar: formatCalendarDate(parsed.value) } : {}) } };
+}
+
+/** The attributes of the `<date>` element that records the origin, in the time scale in use. */
+export function originDateAttributes(
+  origin: TimeOrigin,
+  scale: TimeScale,
+): { value: string | number; direction?: 'forwards' | 'backwards'; units?: 'years' } {
+  if (scale === 'age') return { value: 0, direction: 'backwards', units: 'years' };
+  if (scale === 'calendar' && origin.calendar) return { value: origin.calendar };
+  return { value: roundTime(origin.value), direction: 'forwards', units: 'years' };
+}
+
 export type TimelineKind = 'regular' | 'dates' | 'heights';
 
 export interface Timeline {
   id: string;
   name: string;
   /**
-   * regular: `epochCount` epochs of the same `duration`, counted back from the most recent sample;
+   * regular: `epochCount` epochs of the same `duration`, counted back from the origin (the most recent sample, unless one is set);
    * dates: transitions at the dates in `dates`, calendar dates or decimal years (needs dated tips);
-   * heights: transitions at the times in `heights`, in years before the most recent sample.
+   * heights: transitions at the times in `heights`, in years before the origin.
    */
   kind: TimelineKind;
   epochCount?: number;
@@ -93,10 +123,17 @@ const tidy = roundTime;
 /**
  * Work out a timeline's transition times. `mostRecent` is the date of the most
  * recent sample in decimal years, or undefined when the tips are not dated.
+ * `origin` is the date, not before it, that epochs of equal duration and times
+ * before present are counted back from; the most recent sample when not given.
+ * The heights worked out are always from the most recent sample, which is where
+ * the height of the tree is zero.
  */
-export function resolveTimeline(timeline: Timeline, mostRecent: number | undefined): TimelineResolution {
+export function resolveTimeline(timeline: Timeline, mostRecent: number | undefined, origin?: number): TimelineResolution {
   const problems: string[] = [];
   let points: { height: number; label?: string }[] = [];
+  // how long after the most recent sample the origin is
+  const shift = origin !== undefined && mostRecent !== undefined ? origin - mostRecent : 0;
+  const tooLate = 'the first transition is not before the most recent sample (transitions are counted back from the origin)';
 
   if (timeline.kind === 'regular') {
     const count = timeline.epochCount;
@@ -112,7 +149,8 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
     }
     if (!unit) problems.push(`unknown unit of time "${String(timeline.units)}"`);
     if (problems.length === 0) {
-      for (let i = 1; i < (count as number); i++) points.push({ height: tidy(i * (duration as number) * unit.years) });
+      for (let i = 1; i < (count as number); i++) points.push({ height: tidy(i * (duration as number) * unit.years - shift) });
+      if (points.length > 0 && points[0].height <= 0) problems.push(tooLate);
     }
   } else if (timeline.kind === 'dates') {
     const dates = timeline.dates ?? [];
@@ -140,8 +178,9 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
         problems.push('transition times must be greater than 0');
         break;
       }
-      points.push({ height });
+      points.push({ height: shift === 0 ? height : tidy(height - shift) });
     }
+    if (problems.length === 0 && points.some((p) => p.height <= 0)) problems.push(tooLate);
   } else {
     problems.push(`unknown kind of timeline "${String((timeline as Timeline).kind)}"`);
   }
@@ -189,29 +228,43 @@ function padCalendarDay(text: string): string {
  * dates: `<date>` elements, counted back from `origin` (the date of the most recent sample).
  */
 export type EpochsForm =
-  | { form: 'regular'; epochCount: number; duration: number; units: TimeUnit }
-  | { form: 'heights'; heights: number[] }
+  | { form: 'regular'; epochCount: number; duration: number; units: TimeUnit; origin?: string }
+  | { form: 'heights'; heights: number[]; origin?: string }
   | { form: 'calendar'; dates: string[] }
-  | { form: 'dates'; dates: { value: string; calendar: boolean }[]; origin: number };
+  | { form: 'dates'; dates: { value: string; calendar: boolean }[]; origin: string };
 
 /**
  * The form in which to write a valid timeline. Transitions are written as they
  * were given where BEAST can place them against the dates of the taxa: dates
  * need the taxa to have dates that run forwards, so with time before present
- * they are written as heights.
+ * they are written as times before the origin. When an origin is set, the
+ * element is told of it, so that BEAST counts back from it and not from the
+ * most recent sample.
  */
 export function epochsForm(
   timeline: Timeline,
   resolved: ResolvedTimeline,
   scale: TimeScale,
   mostRecent: number | undefined,
+  origin?: TimeOrigin,
 ): EpochsForm {
+  const from = mostRecent === undefined ? undefined : origin;
+  // the origin on the scale of the dates of the taxa
+  const originText =
+    from === undefined
+      ? undefined
+      : scale === 'age'
+        ? '0'
+        : scale === 'calendar' && from.calendar
+          ? from.calendar
+          : String(roundTime(from.value));
   if (timeline.kind === 'regular') {
     return {
       form: 'regular',
       epochCount: timeline.epochCount as number,
       duration: timeline.duration as number,
       units: timeline.units ?? 'years',
+      ...(originText === undefined ? {} : { origin: originText }),
     };
   }
   if (timeline.kind === 'dates' && scale !== 'age' && mostRecent !== undefined) {
@@ -227,10 +280,20 @@ export function epochsForm(
       dates: dates.map((d) =>
         isCalendarDay(d.text) ? { value: padCalendarDay(d.text), calendar: true } : { value: d.text, calendar: false },
       ),
-      origin: roundTime(mostRecent),
+      origin: originText ?? String(roundTime(mostRecent)),
     };
   }
-  return { form: 'heights', heights: resolved.heights };
+  // times before the origin, which is the most recent sample when no origin is set
+  let heights = resolved.heights;
+  if (from !== undefined) {
+    // worked out from what was given, not from the heights, so as to round only once
+    const given =
+      timeline.kind === 'dates'
+        ? (timeline.dates ?? []).map((text) => from.value - (parseDate(text) as { value: number }).value)
+        : (timeline.heights ?? []);
+    heights = given.map(roundTime).sort((a, b) => a - b);
+  }
+  return { form: 'heights', heights, ...(originText === undefined ? {} : { origin: originText }) };
 }
 
 /**
@@ -254,7 +317,8 @@ export function taxonDateAttributes(
  * times before the most recent sample and back, and calendar dates become
  * decimal years and back. Timelines of equal epochs do not change, and nor do
  * transitions that cannot be converted (to or from times before the most
- * recent sample when the tips are not dated).
+ * recent sample when the tips are not dated). `mostRecent` is the date that
+ * times are counted back from: the origin, or the most recent sample.
  */
 export function convertTimeline(timeline: Timeline, scale: TimeScale, mostRecent: number | undefined): Timeline {
   const asDate = (value: number): string =>

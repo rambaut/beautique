@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatCalendarDate, TIME_SCALES, type DatePrecision, type TimeScale } from '@beautique/core';
+  import { formatCalendarDate, parseOrigin, TIME_SCALES, type DatePrecision, type TimeScale } from '@beautique/core';
   import { SvelteSet } from 'svelte/reactivity';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
@@ -14,6 +14,15 @@
   type DateColumn = 'date' | 'year' | 'age';
   /** The column for the time scale in use. */
   const scaleColumn = $derived<DateColumn>(scale === 'calendar' ? 'date' : scale === 'decimal' ? 'year' : 'age');
+  /** The precision of the date of the most recent sample. */
+  const mostRecentPrecision = $derived(dated.find((t) => t.date === range?.max)?.datePrecision);
+  /** Why the origin as typed cannot be used, if it cannot. */
+  const originProblem = $derived.by(() => {
+    const { origin, problem } = parseOrigin(app.doc.timeOrigin);
+    if (problem) return `The origin ${problem}`;
+    if (origin && range && origin.value < range.max) return 'The origin cannot be before the most recent sample';
+    return null;
+  });
   /** A date as a calendar date, to the precision it was given: a day, a month or a year. */
   function calendar(date: number, precision: DatePrecision | undefined): string {
     const day = formatCalendarDate(date);
@@ -151,6 +160,25 @@
       </select>
     </div>
   </div>
+  <div class="field" class:invalid={originProblem !== null}>
+    <label for="time-origin">Origin</label>
+    <Info about="the origin">
+      An optional date that stands as the present, in place of the date of the most recent sample. Ages are
+      counted back from it, and so are the epochs of timelines. It is written to the BEAST file as a date at the
+      top. It is a calendar date (yyyy-MM-dd) or a decimal year, and cannot be before the most recent sample.
+    </Info>
+    <div class="control">
+      <input
+        id="time-origin"
+        type="text"
+        value={app.doc.timeOrigin ?? ''}
+        oninput={(e) => (app.doc.timeOrigin = e.currentTarget.value.trim() === '' ? undefined : e.currentTarget.value)}
+        placeholder={range ? `most recent sample: ${calendar(range.max, mostRecentPrecision)}` : 'yyyy-MM-dd'}
+        aria-invalid={originProblem !== null}
+      />
+    </div>
+    {#if originProblem}<p class="message">{originProblem}</p>{/if}
+  </div>
 </section>
 
 {#if app.alignments.length === 0}
@@ -286,7 +314,7 @@
               </td>
               <td class="num">{taxon.date === undefined ? '' : taxon.date.toFixed(4)}</td>
               <td class="num">
-                {taxon.date === undefined || !range ? '' : Number((range.max - taxon.date).toFixed(4))}
+                {taxon.date === undefined || !range ? '' : Number(((app.present ?? range.max) - taxon.date).toFixed(4))}
               </td>
               <td>{taxon.datePrecision ?? ''}</td>
               <td>{out ? 'excluded' : ''}</td>

@@ -70,6 +70,8 @@ Options for generate:
       --time-scale <scale>  How times are written in the BEAST file, for the dates of the taxa
                             and the transitions of timelines: calendar (yyyy-MM-dd; the
                             default), decimal (decimal years) or age (years before the last sample)
+      --origin <date>       A date (yyyy-MM-dd or a decimal year), not before the last sample, that
+                            stands as the present: ages and epochs are counted back from it
   -s, --set <path=value>    Set a setting; repeatable (see "describe" for paths). Settings that
                             refer to taxon sets or timelines take their names. The model of a
                             trait is models.trait-<name>
@@ -242,6 +244,7 @@ async function main(argv: string[]): Promise<number> {
       exclude: { type: 'string', multiple: true },
       timeline: { type: 'string', multiple: true },
       'time-scale': { type: 'string' },
+      origin: { type: 'string' },
       'date-field': { type: 'string' },
       'date-delimiter': { type: 'string' },
       'no-dates': { type: 'boolean' },
@@ -356,6 +359,7 @@ async function main(argv: string[]): Promise<number> {
   for (const text of values['taxon-set'] ?? []) await addTaxonSet(doc, '--taxon-set', text, false);
   for (const text of values.clade ?? []) await addTaxonSet(doc, '--clade', text, true);
   for (const text of values.timeline ?? []) addTimeline(doc, text);
+  if (values.origin !== undefined) doc.timeOrigin = values.origin;
   if (values['time-scale'] !== undefined) {
     if (!(values['time-scale'] in TIME_SCALES)) {
       throw new UsageError(`--time-scale: "${values['time-scale']}" is not one of ${Object.keys(TIME_SCALES).join(', ')}`);

@@ -41,7 +41,7 @@
             : KIND_LABELS[kind],
       })),
   );
-  const resolution = $derived(selected ? resolveTimeline($state.snapshot(selected), mostRecent) : null);
+  const resolution = $derived(selected ? resolveTimeline($state.snapshot(selected), mostRecent, app.origin) : null);
   const problem = $derived(
     selected ? nameProblem(selected.name, timelines.filter((t) => t !== selected).map((t) => t.name)) : null,
   );
@@ -74,7 +74,7 @@
 
   function describe(id: string): string {
     const timeline = timelines.find((t) => t.id === id);
-    const resolved = timeline && resolveTimeline($state.snapshot(timeline), mostRecent).timeline;
+    const resolved = timeline && resolveTimeline($state.snapshot(timeline), mostRecent, app.origin).timeline;
     return resolved ? `${resolved.epochs.length} epochs` : 'not complete';
   }
 </script>
@@ -94,13 +94,13 @@
           <tr class:selected={timeline === selected} onclick={() => (selectedId = timeline.id)}>
             <td><button class="link" onclick={() => (selectedId = timeline.id)}>{timeline.name || '(no name)'}</button></td>
             <td>{describe(timeline.id)}</td>
-            <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(timeline.id)} aria-label={`Delete ${timeline.name}`}>Delete</button></td>
+            <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(timeline.id)} aria-label={`Remove ${timeline.name}`}>Remove</button></td>
           </tr>
         {/each}
       </tbody>
     </table>
   {/if}
-  <p><button class="primary" onclick={add}>New timeline</button></p>
+  <p><button class="primary" onclick={add}>Add timeline</button></p>
   <p class="help">
     Times are given as {TIME_SCALES[scale].label.toLowerCase()}; this is chosen in the
     <button class="link" onclick={() => (app.step = 'dates')}>Taxa and dates</button> step.
@@ -111,8 +111,8 @@
   <section class="card wide fill long">
     <!--><h2>Edit “{selected.name}”</h2><-->
     <div class="field" class:invalid={problem !== null}>
+      <label for="timeline-name">Name</label>
       <div class="control">
-        <label for="timeline-name">Name</label>
         <input id="timeline-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
       </div>
       {#if problem}<p class="message">The timeline {problem}</p>{/if}
@@ -136,7 +136,10 @@
       </div>
       <div class="field">
         <label for="timeline-duration">Duration of each epoch</label>
-        <Info about="the duration">Epochs are counted back from the most recent sample.</Info>
+        <Info about="the duration">
+          Epochs are counted back from the origin of the time scale if one is set in the Taxa and dates step, and
+          from the most recent sample if not.
+        </Info>
         <div class="control">
           <input id="timeline-duration" type="number" min="0" step="any" bind:value={selected.duration} />
           <select aria-label="Units of the duration" bind:value={selected.units}>

@@ -63,6 +63,9 @@ const cases = {
   'time-scale-age-epochs': ['--time-scale', 'age', '--timeline', 'eras=1980-01-01,1995-06-15', '--timeline', 'decades=5x10years', '--timeline', 'ago=ago:15,30', ...M('treePrior', 'treePrior.episodicBirthDeathSampling'), ...S('models.treePrior.timeline', 'eras')],
   'time-scale-calendar-mixed-epochs': ['--timeline', 'mixed=1980.5,1995-06-15', '--timeline', 'ago=ago:15,30', '--clade', 'Trinidad=_Trinidad$'],
   'time-scale-calendar-metadata-dates': ['--metadata', 'examples/data/YFV_metadata.tsv', '--date-column', 'year', '--timeline', 'eras=1980-01-01,1995-06-15'],
+  'origin-calendar': ['--origin', '2010-01-01', '--timeline', 'decades=5x10years', '--timeline', 'ago=ago:15,30', '--timeline', 'eras=1980-01-01,1995-06-15', '--timeline', 'mixed=1980.5,1995-06-15', ...M('clock', 'clock.epoch'), ...S('models.clock.timeline', 'decades')],
+  'origin-decimal': ['--origin', '2010.5', '--time-scale', 'decimal', '--timeline', 'decades=5x10years', '--timeline', 'ago=ago:15,30', '--timeline', 'mixed=1980.5,1995-06-15', ...M('treePrior', 'treePrior.episodicBirthDeathSampling'), ...S('models.treePrior.timeline', 'ago')],
+  'origin-age': ['--origin', '2010-01-01', '--time-scale', 'age', '--timeline', 'decades=5x10years', '--timeline', 'ago=ago:15,30', '--timeline', 'eras=1980-01-01,1995-06-15', '--clade', 'Trinidad=_Trinidad$', ...M('clock', 'clock.epoch'), ...S('models.clock.timeline', 'eras')],
   'excluded-taxa': ['--exclude', '_Brazil$', '--exclude', '^19[45]', '--clade', 'Trinidad=_Trinidad$', '--metadata', 'examples/data/YFV_metadata.tsv', '--discrete-trait', 'country=country', '--timeline', 'eras=1980-01-01,1995-06-15'],
   'epochs-clock-and-birth-death-ucln': ['--codon', '12+3', '--clade', 'Trinidad=_Trinidad$', '--timeline', 'eras=ago:15,30', ...M('treePrior', 'treePrior.episodicBirthDeathSampling'), ...S('models.treePrior.timeline', 'eras'), ...M('clock', 'clock.uncorrelated')],
 };

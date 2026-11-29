@@ -204,21 +204,21 @@
               <td><button class="link" onclick={() => show(set.id)}>{set.name || '(no name)'}</button></td>
               <td class="num">{app.sizeOf(set)}</td>
               <td>{set.monophyletic ? 'constrained' : ''}</td>
-              <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(set.id)} aria-label={`Delete ${set.name}`}>Delete</button></td>
+              <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(set.id)} aria-label={`Remove ${set.name}`}>Remove</button></td>
             </tr>
           {/each}
         </tbody>
       </table>
     {/if}
-    <p><button class="primary" onclick={add}>New taxon set</button></p>
+    <p><button class="primary" onclick={add}>Add taxon set</button></p>
   </section>
 
   {#if selected}
     <section class="card wide fill long editor">
       <!--><h3>{selected.name}</h3><-->
       <div class="field" class:invalid={problem !== null}>
+        <label for="set-name">Name</label>
         <div class="control">
-          <label for="set-name">Name: </label>
           <input id="set-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
         </div>
         {#if problem}<p class="message">The taxon set {problem}</p>{/if}

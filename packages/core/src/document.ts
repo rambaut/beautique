@@ -89,6 +89,11 @@ export interface AnalysisDocument {
    * BEAST file; calendar dates when absent.
    */
   timeScale?: TimeScale;
+  /**
+   * A date, as yyyy-MM-dd or a decimal year, that stands as the present in place of the date of the
+   * most recent sample: ages and the epochs of timelines are counted back from it.
+   */
+  timeOrigin?: string;
   /** Named divisions of time into epochs that models refer to. */
   timelines?: Timeline[];
   /** Per-taxon values analysed with a trait model. */

@@ -47,7 +47,7 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
 
   // a discrete trait from a metadata column
   await go(page, 'Traits');
-  await page.getByRole('button', { name: 'New trait' }).click();
+  await page.getByRole('button', { name: 'Add trait' }).click();
   await expect(main.getByText('The trait needs to be told where its values come from')).toBeVisible();
   await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveText('1');
   await page.getByLabel('Name').fill('country');
@@ -63,7 +63,7 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await shot('trait-discrete');
 
   // a continuous trait: choosing numbers makes it continuous, and a second value can be added
-  await page.getByRole('button', { name: 'New trait' }).click();
+  await page.getByRole('button', { name: 'Add trait' }).click();
   await page.getByLabel('Name').fill('country');
   await expect(main.getByText('The trait has the same name as another')).toBeVisible();
   await page.getByLabel('Name').fill('location');
