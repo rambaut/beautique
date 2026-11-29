@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { taxonDateAttributes, TIME_SCALES, type TimeScale } from '@beautique/core';
+  import { formatCalendarDate, TIME_SCALES, type DatePrecision, type TimeScale } from '@beautique/core';
   import { SvelteSet } from 'svelte/reactivity';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
@@ -11,10 +11,14 @@
   const taxa = $derived(app.preview.taxa);
   const dated = $derived(taxa.filter((t) => t.date !== undefined));
   const scale = $derived(app.timeScale);
-  /** A taxon's date as it is written in the BEAST file. */
-  function written(date: number, precision: (typeof taxa)[number]['datePrecision']): string {
-    const value = taxonDateAttributes(date, precision, scale, range?.max ?? date).value;
-    return typeof value === 'number' ? value.toFixed(4) : value;
+  /** The columns that give a taxon's date: as a calendar date, a decimal year, and years before the most recent sample. */
+  type DateColumn = 'date' | 'year' | 'age';
+  /** The column for the time scale in use. */
+  const scaleColumn = $derived<DateColumn>(scale === 'calendar' ? 'date' : scale === 'decimal' ? 'year' : 'age');
+  /** A date as a calendar date, to the precision it was given: a day, a month or a year. */
+  function calendar(date: number, precision: DatePrecision | undefined): string {
+    const day = formatCalendarDate(date);
+    return precision === 'month' ? day.slice(0, 7) : precision === 'year' ? day.slice(0, 4) : day;
   }
   const range = $derived(
     dated.length > 0
@@ -22,12 +26,14 @@
       : null,
   );
   // ---- the table of taxa: every taxon in the data, whether in the analysis or excluded from it ----
-  type SortColumn = 'taxon' | 'date' | 'precision' | 'use';
+  type SortColumn = 'taxon' | DateColumn | 'precision' | 'use';
   const COLUMNS: { id: SortColumn; label: string; numeric?: boolean }[] = [
     { id: 'taxon', label: 'Taxon' },
     { id: 'date', label: 'Date', numeric: true },
+    { id: 'year', label: 'Year', numeric: true },
+    { id: 'age', label: 'Age', numeric: true },
     { id: 'precision', label: 'Precision' },
-    { id: 'use', label: 'Used' },
+    { id: 'use', label: 'Status' },
   ];
   const PRECISION_ORDER = ['day', 'month', 'year', 'decimal'];
   let sort = $state<{ column: SortColumn; descending: boolean } | null>(null);
@@ -51,7 +57,9 @@
     const { column, descending } = sort;
     const compare = (a: (typeof all)[number], b: (typeof all)[number]): number => {
       if (column === 'taxon') return a.id.localeCompare(b.id, undefined, { numeric: true });
-      if (column === 'date') return (a.date ?? -Infinity) - (b.date ?? -Infinity);
+      if (column === 'date' || column === 'year') return (a.date ?? -Infinity) - (b.date ?? -Infinity);
+      // age runs the other way: the most recent first
+      if (column === 'age') return (b.date ?? -Infinity) - (a.date ?? -Infinity);
       if (column === 'precision') {
         return PRECISION_ORDER.indexOf(a.datePrecision ?? '') - PRECISION_ORDER.indexOf(b.datePrecision ?? '');
       }
@@ -237,7 +245,8 @@
       <Info about="excluding taxa">
         Excluded taxa are left out of the analysis: they are not in the lists of taxa in the other steps, and
         neither they nor their sequences and other data are written to the BEAST file. Click to select a taxon,
-        drag or shift-click for a run and ctrl- or cmd-click for several. Click a column heading to sort by it.
+        drag or shift-click for a run and ctrl- or cmd-click for several. Click a column heading to sort by it. The
+        highlighted heading is the form in which dates are written to the BEAST file, as set by the time scale above.
       </Info>
     </div>
     <div class="scroller">
@@ -247,6 +256,8 @@
             {#each COLUMNS as column (column.id)}
               <th
                 class:num={column.numeric}
+                class:written={column.id === scaleColumn}
+                title={column.id === scaleColumn ? 'This is how dates are written in the BEAST file' : undefined}
                 aria-sort={sort?.column === column.id ? (sort.descending ? 'descending' : 'ascending') : 'none'}
               >
                 <button class="sort" onclick={() => sortBy(column.id)} title={`Sort by ${column.label.toLowerCase()}`}>
@@ -255,7 +266,6 @@
                   >
                 </button>
               </th>
-              {#if column.id === 'date'}<th class="num" title="The date as it is written in the BEAST file">In XML</th>{/if}
             {/each}
           </tr>
         </thead>
@@ -272,10 +282,15 @@
               onclick={(e) => clicked(e, taxon.key)}
             >
               <td class="mono name" title={taxon.id}>{taxon.id}</td>
+              <td class="num">
+                {taxon.date === undefined ? '' : calendar(taxon.date, taxon.datePrecision)}
+              </td>
               <td class="num">{taxon.date === undefined ? '' : taxon.date.toFixed(4)}</td>
-              <td class="num">{taxon.date === undefined || out ? '' : written(taxon.date, taxon.datePrecision)}</td>
+              <td class="num">
+                {taxon.date === undefined || !range ? '' : Number((range.max - taxon.date).toFixed(4))}
+              </td>
               <td>{taxon.datePrecision ?? ''}</td>
-              <td>{out ? 'excluded' : 'yes'}</td>
+              <td>{out ? 'excluded' : ''}</td>
             </tr>
           {/each}
         </tbody>

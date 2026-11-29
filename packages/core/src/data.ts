@@ -191,11 +191,15 @@ export function parseDate(textValue: string): ParsedDate | null {
   return null;
 }
 
-/** The calendar date (yyyy-MM-dd) of the day a decimal year falls in; the inverse of `parseDate`. */
-export function formatCalendarDate(decimalYear: number): string {
+/**
+ * The calendar date (yyyy-MM-dd) of the day a decimal year falls in; the inverse of `parseDate`. With
+ * `nearest`, the day whose start is nearest: for a time that was rounded and may be a little before
+ * the start of the day it stands for.
+ */
+export function formatCalendarDate(decimalYear: number, nearest = false): string {
   let year = Math.floor(decimalYear);
   // the start of a day may be a rounding error short of it
-  let dayOfYear = Math.floor((decimalYear - year) * (isLeapYear(year) ? 366 : 365) + 1e-4);
+  let dayOfYear = Math.floor((decimalYear - year) * (isLeapYear(year) ? 366 : 365) + (nearest ? 0.5 - 1e-6 : 1e-4));
   if (dayOfYear >= (isLeapYear(year) ? 366 : 365)) {
     year++;
     dayOfYear = 0;

@@ -77,9 +77,18 @@ export interface TimelineResolution {
   problems: string[];
 }
 
-function tidy(value: number): number {
-  return Number(value.toPrecision(12));
+/** Decimal places kept for times in years: 0.00001 of a year is about five minutes, so the hour is kept. */
+export const TIME_DECIMAL_PLACES = 5;
+
+/**
+ * A time in years (a decimal year, an age or a height) as it is written to the BEAST file: with enough
+ * decimal places to keep the hour, and no more.
+ */
+export function roundTime(value: number): number {
+  return Number(value.toFixed(TIME_DECIMAL_PLACES));
 }
+
+const tidy = roundTime;
 
 /**
  * Work out a timeline's transition times. `mostRecent` is the date of the most
@@ -218,7 +227,7 @@ export function epochsForm(
       dates: dates.map((d) =>
         isCalendarDay(d.text) ? { value: padCalendarDay(d.text), calendar: true } : { value: d.text, calendar: false },
       ),
-      origin: mostRecent,
+      origin: roundTime(mostRecent),
     };
   }
   return { form: 'heights', heights: resolved.heights };
@@ -237,7 +246,7 @@ export function taxonDateAttributes(
 ): { value: string | number; direction?: 'forwards' | 'backwards'; units?: 'years' } {
   if (scale === 'age') return { value: tidy(mostRecent - date), direction: 'backwards', units: 'years' };
   if (scale === 'calendar' && precision === 'day') return { value: formatCalendarDate(date) };
-  return { value: date, direction: 'forwards', units: 'years' };
+  return { value: roundTime(date), direction: 'forwards', units: 'years' };
 }
 
 /**
@@ -249,7 +258,7 @@ export function taxonDateAttributes(
  */
 export function convertTimeline(timeline: Timeline, scale: TimeScale, mostRecent: number | undefined): Timeline {
   const asDate = (value: number): string =>
-    scale === 'calendar' ? formatCalendarDate(value) : String(Number(value.toFixed(4)));
+    scale === 'calendar' ? formatCalendarDate(value, true) : String(Number(value.toFixed(4)));
   if (timeline.kind === 'dates') {
     const dates = timeline.dates ?? [];
     const values = dates.map((text) => (/^\d{4}-\d{1,2}$/.test(text.trim()) ? null : parseDate(text)));

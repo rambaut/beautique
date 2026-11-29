@@ -474,7 +474,8 @@ describe('time scales and epochs', () => {
     const doc = withTimelines();
     doc.timeScale = 'decimal';
     const xml = xmlOf(doc);
-    expect(xml).toContain('<date value="2014.4520547945206" direction="forwards" units="years"/>');
+    // decimal years keep five decimal places: enough for the hour
+    expect(xml).toContain('<date value="2014.45205" direction="forwards" units="years"/>');
     expect(xml).not.toContain('<date value="2015-01-20"/>');
     expect(xml).toContain('<epochs id="eras.epochs" transitionTimes="2014-12-01 2014-07-01">');
   });
@@ -484,10 +485,10 @@ describe('time scales and epochs', () => {
     doc.timeScale = 'age';
     const xml = xmlOf(doc);
     expect(xml).toContain('<date value="0" direction="backwards" units="years"/>');
-    expect(xml).toMatch(/<date value="0\.30684931506\d*" direction="backwards" units="years"\/>/);
+    expect(xml).toContain('<date value="0.30685" direction="backwards" units="years"/>');
     expect(xml).not.toContain('direction="forwards"');
-    expect(xml).toMatch(/<epochs id="eras.epochs" transitionTimes="0\.1369863\d+ 0\.5561643\d+" units="years">/);
-    expect(xml).toMatch(/<epochs id="mixed.epochs" transitionTimes="0\.1369863\d+ 0\.5520547\d+" units="years">/);
+    expect(xml).toContain('<epochs id="eras.epochs" transitionTimes="0.13699 0.55616" units="years">');
+    expect(xml).toContain('<epochs id="mixed.epochs" transitionTimes="0.13699 0.55205" units="years">');
   });
 
   it('leaves out a timeline that is not complete and rejects an unknown time scale', () => {
@@ -605,8 +606,8 @@ describe('taxon sets and timelines', () => {
     const heights = [...xml.matchAll(/<epoch transitionTime="([^"]+)">/g)].map((m) => Number(m[1]));
     expect(heights).toHaveLength(2);
     // the most recent sample is 2015-01-20; the transitions are 2014-12-01 and 2014-07-01
-    expect(heights[0]).toBeCloseTo(50 / 365, 6);
-    expect(heights[1]).toBeCloseTo(203 / 365, 6);
+    expect(heights[0]).toBeCloseTo(50 / 365, 5);
+    expect(heights[1]).toBeCloseTo(203 / 365, 5);
     expect(xml).toMatch(/<epoch transitionTime="[^"]+">\s*<parameter id="clock.epoch1.rate" value="0.001" lower="0"\/>/);
     expect(xml).toMatch(/<rate>\s*<parameter id="clock.epoch3.rate" value="0.001" lower="0"\/>\s*<\/rate>\s*<\/rateEpochBranchRates>/);
     expect(xml).toMatch(/<down>\s*<parameter idref="clock.epoch1.rate"\/>\s*<parameter idref="clock.epoch2.rate"\/>\s*<parameter idref="clock.epoch3.rate"\/>/);
@@ -669,7 +670,7 @@ describe('taxon sets and timelines', () => {
     const grid = /<grids>\s*<parameter value="([^"]+)"\/>/.exec(xml)?.[1].split(' ').map(Number) ?? [];
     expect(grid).toHaveLength(3);
     expect(grid[0]).toBe(0);
-    expect(grid[2]).toBeCloseTo(203 / 365, 6);
+    expect(grid[2]).toBeCloseTo(203 / 365, 5);
     expect(xml).toMatch(/<birthDeathLikelihood id="birthDeathLikelihood" useNewLoop="true">/);
     expect(xml).toMatch(/<log id="fileLog"[^>]*>[\s\S]*<birthDeathCompoundParameterLogger idref="ebds.Re"\/>/);
   });

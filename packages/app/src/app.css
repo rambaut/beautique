@@ -979,11 +979,19 @@ table.rows {
   table-layout: fixed;
 }
 table.rows th:first-child {
-  width: 38%;
+  width: 34%;
 }
 table.rows th:nth-child(2),
-table.rows th:nth-child(3) {
-  width: 18%;
+table.rows th:nth-child(3),
+table.rows th:nth-child(4) {
+  width: 13%;
+}
+/* the heading of the date column for the time scale in use */
+table.rows th.written {
+  color: var(--accent);
+}
+table.rows th.written {
+  box-shadow: inset 0 -2px 0 var(--highlight);
 }
 table.rows td.name {
   overflow: hidden;

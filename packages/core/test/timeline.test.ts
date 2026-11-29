@@ -30,7 +30,7 @@ describe('resolveTimeline', () => {
 
   it('converts days and weeks to years', () => {
     const weekly = resolveTimeline({ ...base, kind: 'regular', epochCount: 3, duration: 2, units: 'weeks' }, undefined);
-    expect(weekly.timeline?.heights).toEqual([14 / 365.25, 28 / 365.25].map((h) => Number(h.toPrecision(12))));
+    expect(weekly.timeline?.heights).toEqual([14 / 365.25, 28 / 365.25].map((h) => Number(h.toFixed(5))));
     expect(weekly.timeline?.epochs[0]).toMatch(/^after 0\.038\d+ years ago$/);
   });
 
@@ -158,6 +158,10 @@ describe('time scales', () => {
     }
     expect(formatCalendarDate(2020.99999)).toBe('2020-12-31');
     expect(formatCalendarDate(2019.5)).toBe('2019-07-02');
+    // a time rounded to five decimal places may fall just before the day it stands for
+    expect(formatCalendarDate(1995.45205)).toBe('1995-06-14');
+    expect(formatCalendarDate(1995.45205, true)).toBe('1995-06-15');
+    expect(formatCalendarDate(2019.5, true)).toBe('2019-07-02');
   });
 
   it('gives the date of a taxon in each time scale', () => {

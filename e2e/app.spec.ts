@@ -185,6 +185,17 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(rows.first()).toContainText('1940');
   await page.getByRole('button', { name: 'Date', exact: true }).click();
   await expect(rows.first()).toContainText('2009');
+  // the date is shown as a calendar date, a decimal year and an age, each of which sorts
+  await page.getByRole('button', { name: 'Age', exact: true }).click();
+  await expect(rows.first().getByRole('cell')).toHaveText(['2009_TVP11767_Trinidad', '2009', '2009.0000', '0', 'year', '']);
+  await page.getByRole('button', { name: 'Year', exact: true }).click();
+  await expect(rows.first().getByRole('cell')).toHaveText(['1940_AF369693_M112_4_Sudan', '1940', '1940.0000', '69', 'year', '']);
+  // the heading of the column for the time scale is highlighted
+  await expect(main.getByRole('columnheader', { name: 'Date' })).toHaveClass(/written/);
+  await page.getByLabel('Times are given as').selectOption('age');
+  await expect(main.getByRole('columnheader', { name: 'Age' })).toHaveClass(/written/);
+  await expect(main.getByRole('columnheader', { name: 'Date' })).not.toHaveClass(/written/);
+  await page.getByLabel('Times are given as').selectOption('calendar');
   await page.getByLabel('Select taxa containing').fill('uganda');
   await expect(main.getByText('2 selected')).toBeVisible();
   await page.getByRole('button', { name: 'Exclude 2' }).click();
@@ -198,8 +209,8 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await page.getByRole('button', { name: 'Delete set1' }).click();
   // rows are selected by clicking, and excluded taxa can be brought back
   await go(page, 'Taxa and dates');
-  await page.getByRole('button', { name: 'Used', exact: true }).click();
-  await page.getByRole('button', { name: 'Used', exact: true }).click();
+  await page.getByRole('button', { name: 'Status', exact: true }).click();
+  await page.getByRole('button', { name: 'Status', exact: true }).click();
   await expect(rows.first()).toContainText('excluded');
   await rows.nth(0).click();
   await rows.nth(1).click({ modifiers: ['Shift'] });
@@ -326,7 +337,7 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await page.getByLabel('Times are given as').selectOption('age');
   await go(page, 'Timelines');
   await expect(page.getByLabel('Epochs are given as')).toHaveValue('heights');
-  await expect(page.getByRole('spinbutton', { name: 'Transition time 1' })).toHaveValue('13.5479452055');
+  await expect(page.getByRole('spinbutton', { name: 'Transition time 1' })).toHaveValue('13.54795');
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
   await go(page, 'Taxa and dates');
   await page.getByLabel('Times are given as').selectOption('decimal');
