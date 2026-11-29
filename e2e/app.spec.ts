@@ -327,6 +327,10 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByText('2010-01-01 is not before the most recent sample')).toBeVisible();
   await page.getByRole('textbox', { name: 'Transition date 2' }).fill('1980-01-01');
   await expect(main.getByRole('cell', { name: '1980-01-01 to 1995-06-15' })).toBeVisible();
+  // the table counts the tips in each epoch: all 71 between them
+  const epochTips = main.locator('.card.stack tbody tr td:last-child');
+  await expect(epochTips).toHaveCount(3);
+  expect((await epochTips.allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(71);
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
   await shot('timelines');
 

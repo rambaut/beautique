@@ -44,6 +44,23 @@
     selected ? nameProblem(selected.name, timelines.filter((t) => t !== selected).map((t) => t.name)) : null,
   );
 
+  /**
+   * How many tips fall in each epoch of the timeline being edited, most recent epoch first. A tip is in
+   * the epoch that starts at or before it: one sampled exactly at a transition is in the more recent of
+   * the two epochs. Tips without dates are all at the present, in the first epoch.
+   */
+  const tipCounts = $derived.by(() => {
+    const heights = resolution?.timeline?.heights ?? [];
+    const counts = new Array<number>(heights.length + 1).fill(0);
+    for (const taxon of app.preview.taxa) {
+      const height = mostRecent === undefined || taxon.date === undefined ? 0 : mostRecent - taxon.date;
+      // the first transition that is older than the tip marks the end of its epoch
+      const epoch = heights.findIndex((transition) => height < transition);
+      counts[epoch < 0 ? heights.length : epoch]++;
+    }
+    return counts;
+  });
+
   /** The sampling dates of the tips, for the picture. */
   const sampleDates = $derived(mostRecent === undefined ? [] : app.preview.taxa.map((t) => t.date as number));
 
@@ -199,7 +216,7 @@
       {@const resolved = resolution.timeline}
       <div class="scroller">
         <table>
-          <thead><tr><th class="num">Epoch</th><th>Covers</th><th class="num">From (years ago)</th><th class="num">To (years ago)</th></tr></thead>
+          <thead><tr><th class="num">Epoch</th><th>Covers</th><th class="num">From (years ago)</th><th class="num">To (years ago)</th><th class="num">Tips</th></tr></thead>
           <tbody>
             {#each resolved.epochs.slice(0, 50) as label, i (i)}
               <tr>
@@ -207,6 +224,7 @@
                 <td>{label}</td>
                 <td class="num">{i === 0 ? 0 : Number(resolved.heights[i - 1].toFixed(4))}</td>
                 <td class="num">{i < resolved.heights.length ? Number(resolved.heights[i].toFixed(4)) : '∞'}</td>
+                <td class="num">{tipCounts[i] ?? 0}</td>
               </tr>
             {/each}
           </tbody>
