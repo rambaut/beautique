@@ -92,9 +92,10 @@
       </thead>
       <tbody>
         {#each app.doc.partitions as partition (partition.id)}
+          {@const data = app.alignments.find((a) => a.id === partition.alignment)?.name ?? ''}
           <tr>
-            <td>{partition.name}</td>
-            <td>{app.alignments.find((a) => a.id === partition.alignment)?.name ?? ''}</td>
+            <td class="truncate" title={partition.name}>{partition.name}</td>
+            <td class="truncate" title={data}>{data}</td>
             <td class="nowrap">{describeSites(partition.sites)}</td>
             <td class="num">{siteCount(partition)}</td>
             {#each ['substitution', 'clock'] as const as slot (slot)}

@@ -317,7 +317,8 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
     }
   }
 
-  // A table's key column may hold taxon keys or whole labels. Rows for other taxa add them.
+  // A table's key column may hold taxon keys or whole labels: a row is for the taxon with that key or,
+  // failing that, the taxon with that whole label. Rows for other taxa add them.
   const keyOfLabel = new Map([...byKey.values()].map((t) => [t.label, t.key]));
   for (const table of data.tables ?? []) {
     const seen = new Set<string>();

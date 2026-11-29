@@ -88,6 +88,7 @@ describe('metadata tables', () => {
     const doc = project();
     const table = doc.data.tables![0];
     table.rows.push(['E', '2015-02-01', 'human', '7', '-11', '']);
+    // the key is the first field of the label; a row that gives the whole label is for the same taxon
     table.rows[0][0] = 'A|Guinea|2014-03-01';
     const derived = deriveTaxa(doc.data);
     expect(derived.taxa.map((t) => t.key)).toEqual(['A', 'B', 'C', 'D', 'E']);

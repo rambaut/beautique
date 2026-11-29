@@ -1127,3 +1127,26 @@ main > .card.fill.stack .scroller thead th {
   stroke-dasharray: 4 3;
   opacity: 0.6;
 }
+
+/* the drop zone on its own, above the cards: as wide as a card, on the same background as one */
+.dropzone.standalone {
+  max-width: 52rem;
+  margin-bottom: 0.7rem;
+  background: var(--surface);
+}
+.dropzone.standalone.dragging,
+.dropzone.standalone:hover,
+.dropzone.standalone:focus-within {
+  background: var(--accent-soft);
+}
+main > .message.dismissable {
+  max-width: 52rem;
+}
+
+/* a long name in a table is cut short with an ellipsis, not wrapped; the whole name is in its tooltip */
+td.truncate {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -85,7 +85,7 @@ node packages/cli/dist/beautique.js --help
 
 **Taxa.** Taxon labels may hold metadata in delimited fields, usually separated by `|`. One field, normally the first, is the key that links a taxon across files. The taxa of an analysis are the union of the keys in all files; a partition that lacks a taxon is written as missing data.
 
-**Metadata table.** A CSV or TSV file with a row for each taxon. One column, the first unless changed, holds the taxon key or the whole taxon label. Rows for taxa that have no sequence add those taxa to the analysis, or can be ignored. Project files include the tables.
+**Metadata table.** A CSV or TSV file with a row for each taxon. One column, the first unless changed, holds the taxon key or the whole taxon label: a row is matched to the taxon with exactly that key or, failing that, the taxon with exactly that whole label. Rows for taxa that have no sequence add those taxa to the analysis, or can be ignored. Project files include the tables.
 
 **Trait.** A named value for each taxon and the model that analyses it. The value comes from one source for a discrete trait, or one source per dimension for a continuous one; a source is a field of the taxon label or a column of a metadata table, so the two are interchangeable. The value is written on each taxon as `<attr name=...>`, and the trait's name prefixes the XML ids of its model (`country.rates`). Taxa with no value are treated as unknown. See `packages/core/src/traits.ts`.
 

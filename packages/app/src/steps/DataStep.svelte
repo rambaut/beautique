@@ -45,6 +45,24 @@
 
 {#if app.guided}<TemplateNeeds />{/if}
 
+<!-- where files are chosen or dropped: above the cards that list what has been loaded -->
+<label
+  class="dropzone standalone"
+  class:dragging
+  ondragover={(e) => {
+    e.preventDefault();
+    dragging = true;
+  }}
+  ondragleave={() => (dragging = false)}
+  ondrop={drop}
+>
+  <input type="file" accept=".fasta,.fas,.fa,.fna,.nex,.nexus,.nxs,.txt,.csv,.tsv,.tab" multiple onchange={picked} />
+  <strong>Choose FASTA, NEXUS, CSV or TSV files</strong> or drop them here
+  <span class="help">FASTA or NEXUS alignments; CSV or TSV tables of metadata.</span>
+</label>
+<ErrorMessage message={app.importError} ondismiss={() => (app.importError = null)} />
+
+{#if app.alignments.length > 0}
 <section class="card">
   <h2>
     Sequence data
@@ -53,23 +71,7 @@
       files are tables of metadata about the taxa, such as dates, locations and coordinates.
     </Info>
   </h2>
-  <label
-    class="dropzone"
-    class:dragging
-    ondragover={(e) => {
-      e.preventDefault();
-      dragging = true;
-    }}
-    ondragleave={() => (dragging = false)}
-    ondrop={drop}
-  >
-    <input type="file" accept=".fasta,.fas,.fa,.fna,.nex,.nexus,.nxs,.txt,.csv,.tsv,.tab" multiple onchange={picked} />
-    <strong>Choose FASTA, NEXUS, CSV or TSV files</strong> or drop them here
-    <span class="help">FASTA or NEXUS alignments; CSV or TSV tables of metadata.</span>
-  </label>
-  <ErrorMessage message={app.importError} ondismiss={() => (app.importError = null)} />
 
-  {#if app.alignments.length > 0}
     <table>
       <thead>
         <tr><th>Name</th><th class="num">Sequences</th><th class="num">Sites</th><th>Label delimiter</th><th>Taxon key</th><th></th></tr>
@@ -77,7 +79,7 @@
       <tbody>
         {#each app.alignments as alignment (alignment.id)}
           <tr>
-            <td>{alignment.name}</td>
+            <td class="truncate" title={alignment.name}>{alignment.name}</td>
             <td class="num">{alignment.sequences.length}</td>
             <td class="num">{alignment.sequences[0]?.sequence.length ?? 0}</td>
             <td>
@@ -108,15 +110,16 @@
         {/each}
       </tbody>
     </table>
-  {/if}
 </section>
+{/if}
 
 {#if app.tables.length > 0}
   <section class="card">
     <h2>
       Metadata
       <Info about="metadata">
-        The taxon column holds the taxon key or the whole taxon label. The other columns can be used for sampling
+        The taxon column holds the taxon key or the whole taxon label: a row is matched to the taxon with
+        exactly that key or, failing that, the taxon with exactly that whole label. The other columns can be used for sampling
         dates (Taxa and dates step) and traits (Traits step).
       </Info>
     </h2>
@@ -127,7 +130,7 @@
       <tbody>
         {#each app.tables as table (table.id)}
           <tr>
-            <td>{table.name}</td>
+            <td class="truncate" title={table.name}>{table.name}</td>
             <td class="num">{table.rows.length}</td>
             <td class="num">{app.alignments.length > 0 ? matched(table) : ''}</td>
             <td>
