@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AlignmentData, MetadataTable } from '@beautique/core';
   import { app } from '../lib/state.svelte';
+  import Info from '../lib/Info.svelte';
   import TemplateNeeds from '../lib/TemplateNeeds.svelte';
 
   let dragging = $state(false);
@@ -44,7 +45,13 @@
 {#if app.guided}<TemplateNeeds />{/if}
 
 <section class="card">
-  <h2>Sequence data</h2>
+  <h2>
+    Sequence data
+    <Info about="the files that can be loaded">
+      FASTA and NEXUS files are aligned sequences; character sets in a NEXUS file become partitions. CSV and TSV
+      files are tables of metadata about the taxa, such as dates, locations and coordinates.
+    </Info>
+  </h2>
   <label
     class="dropzone"
     class:dragging
@@ -57,10 +64,7 @@
   >
     <input type="file" accept=".fasta,.fas,.fa,.fna,.nex,.nexus,.nxs,.txt,.csv,.tsv,.tab" multiple onchange={picked} />
     <strong>Choose FASTA, NEXUS, CSV or TSV files</strong> or drop them here
-    <span class="help">
-      FASTA and NEXUS files are aligned sequences; character sets in a NEXUS file become partitions. CSV and TSV
-      files are tables of metadata about the taxa, such as dates, locations and coordinates.
-    </span>
+    <span class="help">FASTA or NEXUS alignments; CSV or TSV tables of metadata.</span>
   </label>
   {#if app.importError}<p class="message" role="alert">{app.importError}</p>{/if}
 
@@ -108,7 +112,13 @@
 
 {#if app.tables.length > 0}
   <section class="card">
-    <h2>Metadata</h2>
+    <h2>
+      Metadata
+      <Info about="metadata">
+        The taxon column holds the taxon key or the whole taxon label. The other columns can be used for sampling
+        dates (Samples and dates step) and traits (Traits step).
+      </Info>
+    </h2>
     <table>
       <thead>
         <tr><th>Name</th><th class="num">Rows</th><th class="num">With a sequence</th><th>Taxon column</th><th>Other rows</th><th></th></tr>
@@ -143,10 +153,6 @@
         {/each}
       </tbody>
     </table>
-    <p class="help">
-      The taxon column holds the taxon key or the whole taxon label. The other columns can be used for sampling
-      dates (Samples and dates step) and traits (Traits step).
-    </p>
   </section>
 {/if}
 

@@ -211,6 +211,13 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
   await shot('timelines');
 
+  // explanations open from the (i) buttons
+  await main.getByTitle('About the time scale').click();
+  await expect(main.getByRole('note')).toContainText('how the sampling dates of the taxa are written');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-timelines.png') });
+  await page.keyboard.press('Escape');
+  await expect(main.getByRole('note')).toHaveCount(0);
+
   // changing the time scale gives the transitions in the new one, and says how the taxa are dated
   await page.getByLabel('Times are given as').selectOption('age');
   await expect(page.getByLabel('Epochs are given as')).toHaveValue('heights');
@@ -222,6 +229,9 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(page.getByLabel('Epochs are given as')).toHaveValue('dates');
   await expect(page.getByRole('textbox', { name: 'Transition date 1' })).toHaveValue('1995-06-15');
   await expect(page.getByRole('textbox', { name: 'Transition date 2' })).toHaveValue('1980-01-01');
+
+  await go(page, 'Priors');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-priors.png') });
 
   // local clocks on clades need a taxon set
   await go(page, 'Clock');

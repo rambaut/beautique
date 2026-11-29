@@ -2,6 +2,7 @@
   import { SLOT_LABELS } from '@beautique/core';
   import { builtinTemplates, type BuiltinTemplate } from '@beautique/modules';
   import { app } from '../lib/state.svelte';
+  import Info from '../lib/Info.svelte';
 
   const templates = builtinTemplates.map((t) => ({ ...t, description: t.make().template?.description ?? '' }));
 
@@ -23,10 +24,14 @@
 </script>
 
 <section class="card">
-  <p>
+  <Info corner about="templates">
     A template is a ready-made design for an analysis. It asks for a few settings and takes care of the rest; you
-    can still see and change everything by showing all the steps.
-    {#if app.alignments.length > 0}The data you have loaded are kept when you choose a template.{/if}
+    can still see and change everything by showing all the steps. Any analysis can be saved as a template of your
+    own, in the Save as template step when all steps are shown.
+  </Info>
+  <p>
+    Choose a design for the analysis.
+    {#if app.alignments.length > 0}The data you have loaded are kept.{/if}
   </p>
   <ul class="templates">
     {#each templates as template (template.id)}
@@ -46,17 +51,17 @@
     </label>
     <button onclick={() => app.useTemplate(templates[0].make(), null, false)}>Design the analysis step by step</button>
   </div>
-  <p class="help">
-    Any analysis can be saved as a template of your own, in the Save as template step when all steps are shown.
-  </p>
 </section>
 
 <section class="card">
-  <h2>Extra modules</h2>
-  <p>
-    A module adds a model to BEAUtique: a substitution model, a clock, a tree prior or a trait model. Modules that
-    are not built in come as JavaScript files.
-  </p>
+  <h2>
+    Extra modules
+    <Info about="extra modules">
+      A module adds a model to BEAUtique: a substitution model, a clock, a tree prior or a trait model. Modules that
+      are not built in come as JavaScript files. Loaded modules last until the page is reloaded; load them again
+      before opening a project that uses them.
+    </Info>
+  </h2>
   <div class="control">
     <label class="button">
       Load module files
@@ -76,6 +81,5 @@
         {/each}
       </tbody>
     </table>
-    <p class="help">Loaded modules last until the page is reloaded. Load them again before opening a project that uses them.</p>
   {/if}
 </section>

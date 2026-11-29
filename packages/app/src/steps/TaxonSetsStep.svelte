@@ -1,6 +1,7 @@
 <script lang="ts">
   import { nameProblem, newTaxonSet } from '@beautique/core';
   import { app } from '../lib/state.svelte';
+  import Info from '../lib/Info.svelte';
 
   const LIMIT = 400;
   let selectedId = $state<string | null>(null);
@@ -47,10 +48,10 @@
   <section class="card"><p>Load sequence data first.</p></section>
 {:else}
   <section class="card">
-    <p class="help">
+    <Info corner about="taxon sets">
       A taxon set is a named group of taxa. Each set has the time of its most recent common ancestor logged, and
       can be given its own clock rate in the Clock step.
-    </p>
+    </Info>
     {#if sets.length > 0}
       <table>
         <thead><tr><th>Name</th><th class="num">Taxa</th><th>Clade</th><th></th></tr></thead>

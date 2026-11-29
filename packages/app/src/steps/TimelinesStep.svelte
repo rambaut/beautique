@@ -9,6 +9,7 @@
     type TimeScale,
   } from '@beautique/core';
   import { app } from '../lib/state.svelte';
+  import Info from '../lib/Info.svelte';
 
   const KIND_LABELS: Record<TimelineKind, string> = {
     regular: 'Epochs of equal duration',
@@ -83,23 +84,23 @@
   <h2>Time scale</h2>
   <div class="field">
     <label for="time-scale">Times are given as</label>
+    <Info about="the time scale">
+      {TIME_SCALES[scale].help} This is how the transitions of the timelines are given, and how the sampling dates
+      of the taxa are written in the BEAST file.
+    </Info>
     <div class="control">
       <select id="time-scale" value={scale} onchange={(e) => app.setTimeScale(e.currentTarget.value as TimeScale)}>
         {#each Object.entries(TIME_SCALES) as [value, info] (value)}<option {value}>{info.label}</option>{/each}
       </select>
     </div>
-    <p class="help">
-      {TIME_SCALES[scale].help} This is how the transitions of the timelines are given, and how the sampling dates
-      of the taxa are written in the BEAST file.
-    </p>
   </div>
 </section>
 
 <section class="card">
-  <p class="help">
+  <Info corner about="timelines">
     A timeline divides time into epochs. Models that change through time, such as local clocks in epochs and
     birth-death-sampling in epochs, each use one. Several models can share a timeline.
-  </p>
+  </Info>
   {#if timelines.length > 0}
     <table>
       <thead><tr><th>Name</th><th>Epochs</th><th></th></tr></thead>
@@ -139,24 +140,30 @@
     {#if selected.kind === 'regular'}
       <div class="field">
         <label for="timeline-count">Number of epochs</label>
+        <Info about="the number of epochs">Counting the oldest epoch, which has no end.</Info>
         <div class="control">
           <input id="timeline-count" type="number" min="2" step="1" bind:value={selected.epochCount} />
         </div>
-        <p class="help">Counting the oldest epoch, which has no end.</p>
       </div>
       <div class="field">
         <label for="timeline-duration">Duration of each epoch</label>
+        <Info about="the duration">Epochs are counted back from the most recent sample.</Info>
         <div class="control">
           <input id="timeline-duration" type="number" min="0" step="any" bind:value={selected.duration} />
           <select aria-label="Units of the duration" bind:value={selected.units}>
             {#each Object.entries(TIME_UNITS) as [unit, info] (unit)}<option value={unit}>{info.label}</option>{/each}
           </select>
         </div>
-        <p class="help">Epochs are counted back from the most recent sample.</p>
       </div>
     {:else if selected.kind === 'dates'}
       <fieldset class="checks">
-        <legend>Transition dates</legend>
+        <legend>
+          Transition dates
+          <Info about="transition dates">
+            {#if scale === 'calendar'}A date is yyyy-MM-dd{:else if scale === 'decimal'}A date is a decimal year, such as
+              2020.5{:else}A date is yyyy-MM-dd or a decimal year{/if}, and must be before the most recent sample.
+          </Info>
+        </legend>
         {#each selected.dates ?? [] as _, i (i)}
           <div class="control">
             <input
@@ -169,10 +176,6 @@
           </div>
         {/each}
         <p><button onclick={() => (selected.dates = [...(selected.dates ?? []), ''])}>Add a date</button></p>
-        <p class="help">
-          {#if scale === 'calendar'}A date is yyyy-MM-dd{:else if scale === 'decimal'}A date is a decimal year, such as
-            2020.5{:else}A date is yyyy-MM-dd or a decimal year{/if}, and must be before the most recent sample.
-        </p>
       </fieldset>
     {:else}
       <fieldset class="checks">
@@ -228,10 +231,6 @@
         <text class="tick" x={WIDTH} y={HEIGHT + 32} text-anchor="end">most recent sample →</text>
         <text class="tick" x="0" y={HEIGHT + 32}>← past</text>
       </svg>
-      <p class="help">
-        {#if ages.length > 0}Grey bars show when the samples were taken.{' '}{/if}Vertical lines are the transitions
-        between epochs; epoch 1 is the most recent.
-      </p>
       <table>
         <thead><tr><th class="num">Epoch</th><th>Covers</th><th class="num">From (years ago)</th><th class="num">To (years ago)</th></tr></thead>
         <tbody>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { listSettings, makeTemplate, templateRequirements, type AnalysisDocument, type SettingInfo } from '@beautique/core';
   import { app, registry } from '../lib/state.svelte';
+  import Info from '../lib/Info.svelte';
 
   const groups = $derived.by(() => {
     const byGroup = new Map<string, SettingInfo[]>();
@@ -35,19 +36,19 @@
 </script>
 
 <section class="card">
-  <p>
+  <Info corner about="saving a template">
     A template holds the models and settings of this analysis without the data, so that the same design can be
     applied to other datasets, here or on the command line. Sequences, metadata and the taxa in taxon sets are left out.
-  </p>
+  </Info>
   <div class="field">
     <label for="template-description">What the template is for</label>
+    <Info about="the description">Shown to whoever uses the template. Say what kind of data it suits.</Info>
     <textarea
       id="template-description"
       rows="3"
       value={app.template.description ?? ''}
       oninput={(e) => describe(e.currentTarget.value)}
     ></textarea>
-    <p class="help">Shown to whoever uses the template. Say what kind of data it suits.</p>
   </div>
   {#if needs.length > 0}
     <p>The template will expect of the data:</p>
@@ -59,11 +60,13 @@
 </section>
 
 <section class="card">
-  <h2>Settings to ask for</h2>
-  <p>
-    Tick the settings that whoever uses the template should be asked for; {asked === 0 ? 'none are' : asked === 1 ? 'one is' : `${asked} are`}
-    ticked. The value here is offered as the starting value. Everything else is decided by the template.
-  </p>
+  <h2>
+    Settings to ask for <span class="help">{asked} ticked</span>
+    <Info about="the settings to ask for">
+      Tick the settings that whoever uses the template should be asked for. The value here is offered as the
+      starting value. Everything else is decided by the template.
+    </Info>
+  </h2>
   <table>
     <thead><tr><th>Ask</th><th>Setting</th><th>Value</th></tr></thead>
     <tbody>

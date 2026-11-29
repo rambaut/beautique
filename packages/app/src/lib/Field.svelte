@@ -1,6 +1,7 @@
 <script lang="ts">
   import { validateField, type FieldSchema } from '@beautique/core';
   import { app } from './state.svelte';
+  import Info from './Info.svelte';
 
   interface Props {
     name: string;
@@ -32,6 +33,10 @@
   }
 </script>
 
+{#snippet info()}
+  {#if field.help}<Info about={field.label}>{field.help}</Info>{/if}
+{/snippet}
+
 <div class="field" class:invalid={message !== null}>
   {#if field.type === 'boolean'}
     <label class="check">
@@ -42,9 +47,10 @@
       />
       {field.label}
     </label>
+    {@render info()}
   {:else if field.type === 'taxonSetRef' && field.multiple}
     <fieldset class="checks">
-      <legend>{field.label}</legend>
+      <legend>{field.label}{@render info()}</legend>
       {#each app.taxonSets as set (set.id)}
         <label class="check">
           <input
@@ -64,7 +70,7 @@
   {:else if field.type === 'taxonSetRef' || field.type === 'timelineRef'}
     {@const items = field.type === 'taxonSetRef' ? app.taxonSets : app.timelines}
     {@const target = field.type === 'taxonSetRef' ? 'taxonSets' : 'timelines'}
-    <label for={id}>{field.label}</label>
+    <label for={id}>{field.label}</label>{@render info()}
     <div class="control">
       <select {id} value={typeof value === 'string' ? value : ''} onchange={(e) => onchange(e.currentTarget.value || null)}>
         <option value="">{field.required ? 'Choose…' : 'None'}</option>
@@ -77,7 +83,7 @@
       </button>
     </div>
   {:else}
-    <label for={id}>{field.label}</label>
+    <label for={id}>{field.label}</label>{@render info()}
     <div class="control">
       {#if field.type === 'choice'}
         <select {id} value={value ?? field.default ?? field.choices[0]?.value} onchange={(e) => onchange(e.currentTarget.value)}>
@@ -112,7 +118,5 @@
   {/if}
   {#if message}
     <p class="message">{field.label} {message}</p>
-  {:else if field.help}
-    <p class="help">{field.help}</p>
   {/if}
 </div>

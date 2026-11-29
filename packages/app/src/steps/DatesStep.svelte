@@ -1,6 +1,7 @@
 <script lang="ts">
   import { taxonDateAttributes, TIME_SCALES } from '@beautique/core';
   import { app } from '../lib/state.svelte';
+  import Info from '../lib/Info.svelte';
 
   const LIMIT = 200;
   const dates = $derived(app.doc.data.dates);
@@ -45,6 +46,7 @@
       </div>
       <div class="field">
         <label for="date-field">Date field</label>
+        <Info about="the date field">Dates may be yyyy-MM-dd, yyyy-MM, yyyy or a decimal year.</Info>
         <div class="control">
           <select id="date-field" value={dates.field} onchange={(e) => (dates.field = Number(e.currentTarget.value))}>
             <option value={-1}>Last field</option>
@@ -53,12 +55,12 @@
             {/each}
           </select>
         </div>
-        <p class="help">Dates may be yyyy-MM-dd, yyyy-MM, yyyy or a decimal year.</p>
       </div>
     {/if}
     {#if dates.mode === 'column'}
       <div class="field">
         <label for="date-column">Date column</label>
+        <Info about="the date column">Dates may be yyyy-MM-dd, yyyy-MM, yyyy or a decimal year.</Info>
         <div class="control">
           <select
             id="date-column"
@@ -77,7 +79,6 @@
             {/each}
           </select>
         </div>
-        <p class="help">Dates may be yyyy-MM-dd, yyyy-MM, yyyy or a decimal year.</p>
       </div>
     {/if}
     {#if dates.mode !== 'none'}

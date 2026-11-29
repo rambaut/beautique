@@ -13,6 +13,7 @@
   } from '@beautique/core';
   import InstanceCard from '../lib/InstanceCard.svelte';
   import { app, registry } from '../lib/state.svelte';
+  import Info from '../lib/Info.svelte';
 
   const LABEL_DELIMITERS = ['|', '_', '/'];
   const STATE_LIMIT = 60;
@@ -94,10 +95,10 @@
   <section class="card"><p>Load sequence data first.</p></section>
 {:else}
   <section class="card">
-    <p class="help">
+    <Info corner about="traits">
       A trait is a value for each taxon, such as the place it was sampled, that is analysed along with the
       sequences. The values come from the taxon labels or from a metadata table loaded in the Data step.
-    </p>
+    </Info>
     {#if traits.length > 0}
       <table>
         <thead><tr><th>Name</th><th>Type</th><th>Model</th><th></th></tr></thead>

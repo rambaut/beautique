@@ -2,6 +2,7 @@
   import { SLOT_LABELS, type Slot } from '@beautique/core';
   import type { Snippet } from 'svelte';
   import { app, registry } from './state.svelte';
+  import Info from './Info.svelte';
   import SchemaForm from './SchemaForm.svelte';
 
   interface Props {
@@ -38,6 +39,12 @@
   {/if}
   <div class="field">
     <label for={selectId}>{nested ? `${SLOT_LABELS[kind]} model` : 'Model'}</label>
+    {#if module?.description || module?.citation}
+      <Info about={module.label}>
+        {module.description}
+        {#if module.citation}<span class="cite block">{module.citation}</span>{/if}
+      </Info>
+    {/if}
     <div class="control">
       <select id={selectId} value={instance?.module ?? ''} onchange={(e) => onmodule(e.currentTarget.value || null)}>
         {#if optional}<option value="">None</option>{/if}
@@ -47,8 +54,6 @@
         {/each}
       </select>
     </div>
-    {#if module?.description}<p class="help">{module.description}</p>{/if}
-    {#if module?.citation}<p class="help cite">{module.citation}</p>{/if}
   </div>
   {#if instance && module?.options}
     <SchemaForm schema={module.options} values={instance.options} prefix={`${instance.id}-`} />

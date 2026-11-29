@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ResolvedOperator } from '@beautique/core';
   import { app } from '../lib/state.svelte';
+  import Info from '../lib/Info.svelte';
 
   const operators = $derived(app.preview.operators);
   const issues = $derived(app.preview.issues.filter((i) => i.path?.startsWith('operators.')));
@@ -11,10 +12,10 @@
 </script>
 
 <section class="card wide">
-  <p class="help">
+  <Info corner about="operators">
     Operators propose new values during the MCMC. The weight sets how often each one is used; tuning values are
     adjusted automatically as the chain runs.
-  </p>
+  </Info>
   <table>
     <thead>
       <tr><th>Use</th><th>Operator</th><th>Model</th><th>Weight</th><th>Tuning</th><th></th></tr>

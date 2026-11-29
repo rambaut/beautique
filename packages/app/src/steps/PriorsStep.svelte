@@ -8,6 +8,7 @@
     type ResolvedParameter,
   } from '@beautique/core';
   import { app } from '../lib/state.svelte';
+  import Info from '../lib/Info.svelte';
 
   const parameters = $derived(app.preview.parameters.filter((p) => p.decl.prior));
   const issues = $derived(app.preview.issues.filter((i) => i.path?.startsWith('parameters.')));
@@ -31,7 +32,7 @@
 </script>
 
 <section class="card wide">
-  <p class="help">Each model sets a default prior for its parameters. Changes made here are kept if the model is repartitioned.</p>
+  <Info corner about="priors">Each model sets a default prior for its parameters. Changes made here are kept if the model is repartitioned.</Info>
   <table>
     <thead>
       <tr><th>Parameter</th><th>Prior</th><th>Prior parameters</th><th>Initial value</th><th></th></tr>
@@ -41,9 +42,9 @@
         {@const prior = p.prior as PriorSpec}
         {@const problems = issues.filter((i) => i.path === `parameters.${p.key}`)}
         <tr class:changed={app.doc.parameters[p.key] !== undefined}>
-          <td>
+          <td class="nowrap">
             <span class="mono">{p.id}</span>
-            {#if p.decl.description}<span class="help block">{p.decl.description}</span>{/if}
+            {#if p.decl.description}<Info about={p.id}>{p.decl.description}</Info>{/if}
             {#each problems as issue (issue.message)}<span class="message block">{issue.message}</span>{/each}
           </td>
           <td>

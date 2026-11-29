@@ -1,40 +1,54 @@
 :root {
-  --bg: #f6f7f9;
+  /* The BEAST palette: Turmeric #cbb944, Scarpa Flow #5a5f62, Ming #3b6f84, Hippie Blue #68a3bb, Spring Rain #b1cbb8 */
+  --turmeric: #cbb944;
+  --scarpa-flow: #5a5f62;
+  --ming: #3b6f84;
+  --hippie-blue: #68a3bb;
+  --spring-rain: #b1cbb8;
+
+  --bg: #f3f6f4;
   --surface: #ffffff;
-  --border: #d9dde3;
-  --text: #1c2330;
-  --muted: #5d6878;
-  --accent: #1f6feb;
+  --border: #d3dad6;
+  --text: #2a2e30;
+  --muted: var(--scarpa-flow);
+  --accent: var(--ming);
   --accent-text: #ffffff;
-  --accent-soft: #e7f0ff;
+  --accent-soft: #e2eef2;
+  --highlight: var(--turmeric);
+  --header-bg: var(--ming);
+  --header-text: #ffffff;
+  --header-muted: var(--spring-rain);
   --error: #b42318;
   --error-soft: #fdecea;
-  --warning: #8a5a00;
-  --ok: #18794e;
-  --code-bg: #f0f2f5;
+  --warning: #7a6c12;
+  --ok: var(--spring-rain);
+  --ok-text: #24402e;
+  --code-bg: #eef2f0;
   --radius: 8px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.4;
   color: var(--text);
   background: var(--bg);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12161c;
-    --surface: #1b212a;
-    --border: #2f3846;
-    --text: #e6eaf0;
-    --muted: #9aa5b5;
-    --accent: #5b9dff;
-    --accent-text: #0b1220;
-    --accent-soft: #1d2b44;
+    --bg: #1c1f20;
+    --surface: #26292b;
+    --border: #3d4346;
+    --text: #e7eae8;
+    --muted: #a4abad;
+    --accent: var(--hippie-blue);
+    --accent-text: #10222a;
+    --accent-soft: #29434e;
+    --header-bg: #2c5364;
+    --header-text: #ffffff;
     --error: #ff8a80;
     --error-soft: #3a1f1d;
-    --warning: #f0b65a;
-    --ok: #5fd39a;
-    --code-bg: #151a21;
+    --warning: var(--turmeric);
+    --ok-text: #1b2f22;
+    --code-bg: #181b1c;
   }
 }
 
@@ -61,9 +75,10 @@ header {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.6rem 1rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  padding: 0.35rem 0.9rem;
+  background: var(--header-bg);
+  color: var(--header-text);
+  border-bottom: 3px solid var(--highlight);
 }
 
 .wordmark {
@@ -73,7 +88,7 @@ header {
 }
 
 .doc-name {
-  color: var(--muted);
+  color: var(--header-muted);
 }
 
 .spacer {
@@ -82,7 +97,7 @@ header {
 
 nav {
   grid-area: nav;
-  padding: 0.75rem 0.5rem;
+  padding: 0.5rem 0.4rem;
   border-right: 1px solid var(--border);
   background: var(--surface);
   overflow-y: auto;
@@ -101,7 +116,8 @@ nav button {
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  padding: 0.5rem 0.7rem;
+  padding: 0.28rem 0.6rem;
+  font-size: inherit;
   border: none;
   background: none;
   text-align: left;
@@ -130,11 +146,12 @@ nav button.current {
 
 .badge.ok {
   background: var(--ok);
+  color: var(--ok-text);
 }
 
 main {
   grid-area: main;
-  padding: 1.25rem 1.5rem 3rem;
+  padding: 0.9rem 1rem 2rem;
   overflow-y: auto;
 }
 
@@ -149,7 +166,7 @@ aside {
 
 aside h2 {
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: 0.45rem 0.9rem;
   border-bottom: 1px solid var(--border);
 }
 
@@ -183,18 +200,18 @@ h1 {
 }
 
 h2 {
-  margin: 0 0 0.75rem;
+  margin: 0 0 0.5rem;
   font-size: 1rem;
 }
 
 p {
-  margin: 0 0 0.75rem;
+  margin: 0 0 0.5rem;
 }
 
 .card {
   max-width: 52rem;
-  margin-bottom: 1rem;
-  padding: 1rem 1.1rem;
+  margin-bottom: 0.7rem;
+  padding: 0.7rem 0.85rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -205,18 +222,18 @@ p {
 }
 
 .field {
-  margin-bottom: 0.9rem;
+  margin-bottom: 0.55rem;
 }
 
 .field > label {
-  display: block;
-  margin-bottom: 0.25rem;
+  display: inline-block;
+  margin-bottom: 0.15rem;
   font-weight: 600;
   font-size: 0.9rem;
 }
 
 .field label.check {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   font-weight: 600;
@@ -258,7 +275,8 @@ select {
 }
 
 button {
-  padding: 0.35rem 0.8rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.85rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
@@ -284,11 +302,11 @@ button.primary {
   border-color: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
-  padding: 0.5rem 1rem;
 }
 
 button.link {
   padding: 0;
+  font-size: inherit;
   border: none;
   background: none;
   color: var(--accent);
@@ -303,9 +321,9 @@ input[type='text'],
 input[type='search'],
 input[type='number'],
 select {
-  min-width: 14rem;
+  min-width: 12rem;
   max-width: 100%;
-  padding: 0.35rem 0.5rem;
+  padding: 0.15rem 0.4rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
@@ -334,8 +352,8 @@ input[aria-invalid='true'] {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
-  padding: 1.5rem 1rem;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
   border: 2px dashed var(--border);
   border-radius: var(--radius);
   text-align: center;
@@ -357,14 +375,15 @@ input[aria-invalid='true'] {
 
 table {
   width: 100%;
-  margin-top: 0.75rem;
+  margin: 0.4rem 0 0.6rem;
   border-collapse: collapse;
   font-size: 0.9rem;
+  line-height: 1.3;
 }
 
 th,
 td {
-  padding: 0.35rem 0.5rem;
+  padding: 0.12rem 0.45rem;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
@@ -425,8 +444,8 @@ h3 {
 }
 
 .nested {
-  margin-top: 1rem;
-  padding-top: 1rem;
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
   border-top: 1px solid var(--border);
 }
 
@@ -439,7 +458,8 @@ h3 {
 }
 
 label.button {
-  padding: 0.35rem 0.8rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.85rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
@@ -470,7 +490,7 @@ label.inline {
 }
 
 tr.changed td:first-child {
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 3px 0 0 var(--highlight);
 }
 
 tr.off td:not(:first-child):not(:last-child) {
@@ -498,7 +518,7 @@ td.nowrap {
 fieldset.checks {
   border: 0;
   padding: 0;
-  margin: 0 0 0.9rem;
+  margin: 0 0 0.55rem;
 }
 fieldset.checks legend {
   font-weight: 600;
@@ -594,7 +614,7 @@ ul.templates button {
   gap: 0.3rem;
   width: 100%;
   height: 100%;
-  padding: 0.7rem 0.8rem;
+  padding: 0.5rem 0.65rem;
   text-align: left;
 }
 
@@ -617,7 +637,7 @@ textarea {
 }
 
 tr.group th {
-  padding-top: 0.9rem;
+  padding-top: 0.5rem;
   color: var(--muted);
   font-size: 0.8rem;
   text-transform: uppercase;
@@ -627,4 +647,112 @@ tr.group th {
 ul.plain {
   margin: 0 0 0.75rem;
   padding-left: 1.2rem;
+}
+
+/* controls inside table rows are smaller still, so that rows stay short */
+td button:not(.link):not(.info-button),
+td select,
+td input[type='text'],
+td input[type='number'] {
+  padding: 0.02rem 0.4rem;
+  font-size: 0.9rem;
+}
+
+/* explanations that open from an (i) button */
+.info {
+  display: inline-block;
+  margin-left: 0.3rem;
+  vertical-align: middle;
+  line-height: 1;
+}
+/* in the top right corner of its card, clear of the content */
+.card {
+  position: relative;
+}
+.info.corner {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.35rem;
+  margin: 0;
+}
+button.info-button {
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border-radius: 50%;
+  border-color: var(--muted);
+  color: var(--muted);
+  font: italic 600 0.75rem/1 Georgia, 'Times New Roman', serif;
+}
+button.info-button:hover,
+button.info-button[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.info-text {
+  position: fixed;
+  z-index: 10;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.4;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+}
+
+/* a message under a name that does not wrap may still wrap itself */
+td.nowrap .message.block {
+  max-width: 22rem;
+  white-space: normal;
+}
+
+/* buttons stand a little apart from the tables, lists and fields they act on */
+p:has(> button:not(.link)),
+.card > button {
+  margin-top: 0.6rem;
+}
+.control + .picker,
+.field + .picker {
+  margin-top: 0.6rem;
+}
+.picker {
+  margin-bottom: 0.4rem;
+}
+td button:not(.link):not(.info-button) {
+  margin-left: 0.5rem;
+}
+ul.templates button {
+  font-size: inherit;
+}
+
+/* buttons in the header keep the colours of the page, and show focus and hover against the header */
+header button,
+header label.button {
+  color: var(--text);
+  border-color: transparent;
+}
+header button:hover:not(:disabled),
+header label.button:hover,
+header label.button:focus-within {
+  border-color: var(--highlight);
+}
+header button[aria-pressed='true'] {
+  background: var(--spring-rain);
+  border-color: var(--spring-rain);
+  color: #24402e;
+}
+header :focus-visible {
+  outline-color: var(--highlight);
+}
+nav button.current {
+  box-shadow: inset 3px 0 0 var(--highlight);
 }
