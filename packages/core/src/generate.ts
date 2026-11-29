@@ -740,7 +740,10 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
           `Timeline "${timeline.name}": ${resolved.epochs.length} epochs, with epoch 1 the most recent. ` +
             (form.form === 'regular' || form.form === 'heights'
               ? `Transition times are counted back from ${origin ? 'the origin' : 'the most recent sample'}`
-              : 'Transitions are at these dates'),
+              : 'Transitions are at these dates') +
+            (resolved.after.length > 0
+              ? `. ${resolved.after.length === 1 ? 'A transition' : `${resolved.after.length} transitions`} after the most recent sample, where there is no tree, ${resolved.after.length === 1 ? 'is' : 'are'} left out`
+              : ''),
         ),
         el('epochs', { id: resolved.epochsId, ...attributes }, [
           form.form === 'dates'

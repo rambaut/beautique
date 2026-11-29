@@ -9,15 +9,13 @@
   } from '@beautique/core';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
+  import TimelineChart from '../lib/TimelineChart.svelte';
 
   const KIND_LABELS: Record<TimelineKind, string> = {
     regular: 'Epochs of equal duration',
     dates: 'Transitions at dates',
     heights: 'Transitions at times before the most recent sample',
   };
-  const WIDTH = 640;
-  const HEIGHT = 120;
-  const BINS = 48;
 
   let selectedId = $state<string | null>(null);
 
@@ -46,19 +44,8 @@
     selected ? nameProblem(selected.name, timelines.filter((t) => t !== selected).map((t) => t.name)) : null,
   );
 
-  /** Sample ages (years before the most recent sample), for the picture. */
-  const ages = $derived(
-    mostRecent === undefined ? [] : app.preview.taxa.map((t) => mostRecent - (t.date as number)),
-  );
-  const picture = $derived.by(() => {
-    const heights = resolution?.timeline?.heights ?? [];
-    const extent = Math.max(...ages, ...heights.map((h) => h * 1.15), 1e-9);
-    const x = (height: number): number => WIDTH - (height / extent) * WIDTH;
-    const counts = new Array<number>(BINS).fill(0);
-    for (const age of ages) counts[Math.min(BINS - 1, Math.floor((age / extent) * BINS))]++;
-    const tallest = Math.max(...counts, 1);
-    return { heights, extent, x, counts, tallest };
-  });
+  /** The sampling dates of the tips, for the picture. */
+  const sampleDates = $derived(mostRecent === undefined ? [] : app.preview.taxa.map((t) => t.date as number));
 
   function add(): void {
     const timeline = newTimeline(timelines, mostRecent === undefined && scale === 'age' ? 'heights' : 'regular');
@@ -75,7 +62,9 @@
   function describe(id: string): string {
     const timeline = timelines.find((t) => t.id === id);
     const resolved = timeline && resolveTimeline($state.snapshot(timeline), mostRecent, app.origin).timeline;
-    return resolved ? `${resolved.epochs.length} epochs` : 'not complete';
+    if (!resolved) return 'not complete';
+    const unused = resolved.after.length;
+    return `${resolved.epochs.length} epochs${unused > 0 ? ` (${unused} ${unused === 1 ? 'transition' : 'transitions'} after the most recent tip not used)` : ''}`;
   }
 </script>
 
@@ -108,7 +97,8 @@
 </section>
 
 {#if selected}
-  <section class="card wide fill long">
+  <!-- the settings of the timeline being edited -->
+  <section class="card wide">
     <!--><h2>Edit “{selected.name}”</h2><-->
     <div class="field" class:invalid={problem !== null}>
       <label for="timeline-name">Name</label>
@@ -192,50 +182,43 @@
       <ul class="issues">
         {#each resolution.problems as text (text)}<li class="error">{text.charAt(0).toUpperCase() + text.slice(1)}</li>{/each}
       </ul>
-    {:else if resolution?.timeline}
+    {/if}
+  </section>
+
+  <!-- the picture of the timeline, and under it the table of its epochs, which scrolls if it is long -->
+  <section class="card wide fill long stack">
+    <TimelineChart
+      timeline={resolution?.timeline}
+      dated={selected.kind === 'dates'}
+      tipDates={sampleDates}
+      {mostRecent}
+      origin={app.origin}
+      {scale}
+    />
+    {#if resolution?.timeline}
       {@const resolved = resolution.timeline}
-      <svg class="timeline" viewBox={`0 0 ${WIDTH} ${HEIGHT + 34}`} role="img" aria-label={`Timeline with ${resolved.epochs.length} epochs`}>
-        {#each picture.counts as count, i (i)}
-          {#if count > 0}
-            <rect
-              class="samples"
-              x={WIDTH - ((i + 1) / BINS) * WIDTH + 0.5}
-              y={HEIGHT - (count / picture.tallest) * (HEIGHT - 26)}
-              width={WIDTH / BINS - 1}
-              height={(count / picture.tallest) * (HEIGHT - 26)}
-            />
-          {/if}
-        {/each}
-        <line class="axis" x1="0" y1={HEIGHT} x2={WIDTH} y2={HEIGHT} />
-        {#each picture.heights as height, i (i)}
-          <line class="transition" x1={picture.x(height)} y1="14" x2={picture.x(height)} y2={HEIGHT + 4} />
-          {#if picture.heights.length <= 12}
-            <text class="tick" x={picture.x(height)} y={HEIGHT + 18} text-anchor="middle">{resolved.transitions[i]}</text>
-          {/if}
-        {/each}
-        {#if picture.heights.length <= 12}
-          {#each resolved.epochs as _, i (i)}
-            {@const right = i === 0 ? WIDTH : picture.x(picture.heights[i - 1])}
-            {@const left = i < picture.heights.length ? picture.x(picture.heights[i]) : 0}
-            <text class="epoch" x={(left + right) / 2} y="10" text-anchor="middle">{i + 1}</text>
-          {/each}
-        {/if}
-        <text class="tick" x={WIDTH} y={HEIGHT + 32} text-anchor="end">most recent sample →</text>
-        <text class="tick" x="0" y={HEIGHT + 32}>← past</text>
-      </svg>
-      <table>
-        <thead><tr><th class="num">Epoch</th><th>Covers</th><th class="num">From (years ago)</th><th class="num">To (years ago)</th></tr></thead>
-        <tbody>
-          {#each resolved.epochs.slice(0, 50) as label, i (i)}
-            <tr>
-              <td class="num">{i + 1}</td>
-              <td>{label}</td>
-              <td class="num">{i === 0 ? 0 : Number(resolved.heights[i - 1].toFixed(4))}</td>
-              <td class="num">{i < resolved.heights.length ? Number(resolved.heights[i].toFixed(4)) : '∞'}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+      <div class="scroller">
+        <table>
+          <thead><tr><th class="num">Epoch</th><th>Covers</th><th class="num">From (years ago)</th><th class="num">To (years ago)</th></tr></thead>
+          <tbody>
+            {#each resolved.epochs.slice(0, 50) as label, i (i)}
+              <tr>
+                <td class="num">{i + 1}</td>
+                <td>{label}</td>
+                <td class="num">{i === 0 ? 0 : Number(resolved.heights[i - 1].toFixed(4))}</td>
+                <td class="num">{i < resolved.heights.length ? Number(resolved.heights[i].toFixed(4)) : '∞'}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      {#if resolved.after.length > 0}
+        <p class="help">
+          {resolved.after.length === 1 ? 'One transition is' : `${resolved.after.length} transitions are`} after the most
+          recent tip, where there is no tree. {resolved.after.length === 1 ? 'It is' : 'They are'} shown dashed and left
+          out of the analysis, so epoch 1 is the most recent epoch that the tree reaches.
+        </p>
+      {/if}
       {#if resolved.epochs.length > 50}<p class="help">Showing the first 50 of {resolved.epochs.length} epochs.</p>{/if}
     {/if}
   </section>

@@ -570,31 +570,71 @@ tr.selected td:not(.action) {
 .picker li button:hover {
   background: var(--accent-soft);
 }
-svg.timeline {
-  display: block;
+/*
+ * The picture of a timeline, in the colours of the BEAST palette: the tips as a histogram, the
+ * transitions as lines with their dates, and a time axis. It is a fixed height and as wide as its card.
+ */
+.timeline-chart {
   width: 100%;
-  max-width: 640px;
-  margin: 0.5rem 0;
+  overflow: hidden;
 }
-svg.timeline .samples {
-  fill: var(--muted);
-  opacity: 0.45;
+.timeline-chart svg {
+  display: block;
 }
-svg.timeline .axis {
-  stroke: var(--text);
-  stroke-width: 1;
+.timeline-chart text {
+  font-size: 11px;
 }
-svg.timeline .transition {
-  stroke: var(--accent);
-  stroke-width: 1.5;
+.timeline-chart .tips {
+  fill: var(--hippie-blue);
+  opacity: 0.6;
 }
-svg.timeline text {
-  fill: var(--muted);
-  font-size: 10px;
+.timeline-chart .transition {
+  stroke: var(--ming);
+  stroke-width: 2;
 }
-svg.timeline text.epoch {
-  fill: var(--accent);
+.timeline-chart .transition-date {
+  fill: var(--ming);
   font-weight: 600;
+  /* a halo in the colour of the card, so that a line passing behind a date does not run through it */
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.timeline-chart .most-recent {
+  stroke: var(--turmeric);
+  stroke-width: 2;
+}
+.timeline-chart .axis {
+  stroke: var(--scarpa-flow);
+  stroke-width: 1.25;
+}
+.timeline-chart .axis.minor {
+  stroke-width: 0.75;
+}
+.timeline-chart .tick {
+  fill: var(--scarpa-flow);
+}
+.timeline-chart .tick.group {
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  /* against a dark card the darker palette colours give way to the lighter ones */
+  .timeline-chart .transition {
+    stroke: var(--hippie-blue);
+  }
+  .timeline-chart .transition-date {
+    fill: var(--hippie-blue);
+  }
+  .timeline-chart .tips {
+    fill: var(--spring-rain);
+  }
+  .timeline-chart .axis {
+    stroke: var(--spring-rain);
+  }
+  .timeline-chart .tick {
+    fill: var(--spring-rain);
+  }
 }
 
 nav p.help {
@@ -1055,4 +1095,35 @@ button.dismiss:not(.link):not(.primary):not(.info-button):hover:not(:disabled) {
   background: var(--error);
   border-color: var(--error);
   color: var(--surface);
+}
+
+/* A card of fixed parts above a table: the table scrolls under its headings, the rest stays in view. */
+main > .card.fill.stack {
+  display: flex;
+  flex-direction: column;
+  min-height: 21rem;
+  overflow-y: visible;
+}
+.card.stack > * {
+  flex: none;
+}
+.card.stack > .scroller {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.card.stack .scroller table {
+  margin: 0;
+}
+main > .card.fill.stack .scroller thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+/* a transition after the most recent tip, which the analysis does not use */
+.timeline-chart .transition.unused {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  opacity: 0.6;
 }

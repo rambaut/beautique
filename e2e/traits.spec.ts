@@ -35,7 +35,7 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await expect(page.getByText('71 taxa in total')).toBeVisible();
   const table = main.getByRole('row', { name: /^YFV_metadata/ });
   await expect(table).toContainText('71');
-  await expect(page.getByLabel('Taxon column of YFV_metadata')).toHaveValue('0');
+  await expect(page.getByLabel('Taxon key of YFV_metadata')).toHaveValue('0');
   await shot('metadata');
 
   // dates from a metadata column give the same dates as the labels

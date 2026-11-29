@@ -492,7 +492,7 @@ describe('the origin of the time scale', () => {
     expect(xml).toContain('<epochs id="quarters.epochs" epochCount="3" duration="3" units="months" origin="2015.16164">');
   });
 
-  it('cannot be before the most recent sample, or put a transition after it', () => {
+  it('cannot be before the most recent sample, or put every transition after it', () => {
     const early = project();
     early.timeOrigin = '2014-12-25';
     expect(generate(early, registry).issues.map((i) => i.message)).toEqual([
@@ -505,10 +505,42 @@ describe('the origin of the time scale', () => {
     setSetting(late, registry, 'models.clock.module', 'clock.epoch');
     setSetting(late, registry, 'models.clock.timeline', 'ago');
     expect(generate(late, registry).issues.map((i) => i.message).join(' ')).toContain(
-      'the first transition is not before the most recent sample (transitions are counted back from the origin)',
+      'every transition is at or after the most recent sample, so the whole tree is in one epoch',
     );
     // without an origin nothing is added
     expect(xmlOf(project())).not.toContain('origin');
+  });
+
+  it('may put transitions after the most recent sample, which are left out of the file', () => {
+    // the origin is 132 days after the most recent sample (2015-01-20)
+    const doc = withOrigin('2015-06-01');
+    doc.timelines!.push({ id: 't5', name: 'spring', kind: 'dates', dates: ['2015-03-01', '2014-12-01'] });
+    setSetting(doc, registry, 'models.clock.module', 'clock.epoch');
+    setSetting(doc, registry, 'models.clock.timeline', 'ago');
+    const result = generate(doc, registry);
+    expect(result.issues).toEqual([]);
+    const xml = result.xml as string;
+    checkReferences(xml);
+    // 0.25 years before the origin is after the most recent sample; 0.5 years before it is not
+    expect(xml).toContain('<epochs id="ago.epochs" transitionTimes="0.5" units="years" origin="2015-06-01">');
+    expect(xml).toContain('Timeline "ago": 2 epochs');
+    expect(xml).toContain('A transition after the most recent sample, where there is no tree, is left out');
+    // the model has the one transition that is in the tree, as a height from the most recent sample
+    const heights = [...xml.matchAll(/<epoch transitionTime="([^"]+)">/g)].map((m) => Number(m[1]));
+    expect(heights).toEqual([Number((0.5 - 132 / 365).toFixed(5))]);
+    expect(xml.match(/<parameter id="clock\.epoch\d+\.rate"/g)).toHaveLength(2);
+    // epochs of equal duration that lose a transition are written as the times of those that are left
+    expect(xml).toContain('<epochs id="quarters.epochs" transitionTimes="0.5" units="years" origin="2015-06-01">');
+    // and a date after the most recent sample is left out too
+    expect(xml).toContain('<epochs id="spring.epochs" transitionTimes="2014-12-01">');
+  });
+
+  it('cannot have a transition date after the origin', () => {
+    const doc = withOrigin('2015-06-01');
+    doc.timelines = [{ id: 't1', name: 'eras', kind: 'dates', dates: ['2015-07-01', '2014-12-01'] }];
+    setSetting(doc, registry, 'models.clock.module', 'clock.epoch');
+    setSetting(doc, registry, 'models.clock.timeline', 'eras');
+    expect(generate(doc, registry).issues.map((i) => i.message).join(' ')).toContain('2015-07-01 is not before the origin');
   });
 
   it('is not kept in a template, and is left unused without dates', () => {

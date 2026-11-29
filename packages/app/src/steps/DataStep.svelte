@@ -122,7 +122,7 @@
     </h2>
     <table>
       <thead>
-        <tr><th>Name</th><th class="num">Rows</th><th class="num">With a sequence</th><th>Taxon column</th><th>Other rows</th><th></th></tr>
+        <tr><th>Name</th><th class="num">Rows</th><th class="num">Matches</th><th>Taxon key</th><th>Other rows</th><th></th></tr>
       </thead>
       <tbody>
         {#each app.tables as table (table.id)}
@@ -132,7 +132,7 @@
             <td class="num">{app.alignments.length > 0 ? matched(table) : ''}</td>
             <td>
               <select
-                aria-label={`Taxon column of ${table.name}`}
+                aria-label={`Taxon key of ${table.name}`}
                 value={String(table.keyColumn)}
                 onchange={(e) => app.updateTable(table.id, { keyColumn: Number(e.currentTarget.value) })}
               >

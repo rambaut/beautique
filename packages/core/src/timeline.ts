@@ -93,6 +93,12 @@ export interface ResolvedTimeline {
   epochsId: string;
   /** The XML id of the parameter that holds the transition times (heights in years, in increasing order). */
   timesId: string;
+  /**
+   * Transitions at or after the most recent sample, as heights (zero or negative), most recent last.
+   * They come of counting back from an origin that is later than the most recent sample. No part of
+   * the tree is after them, so they are not among `heights` and `epochs`, and models are not given them.
+   */
+  after: number[];
   /** Transition times in years before the most recent sample, in increasing order. */
   heights: number[];
   /** A label for each transition, in the same order. */
@@ -133,7 +139,6 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
   let points: { height: number; label?: string }[] = [];
   // how long after the most recent sample the origin is
   const shift = origin !== undefined && mostRecent !== undefined ? origin - mostRecent : 0;
-  const tooLate = 'the first transition is not before the most recent sample (transitions are counted back from the origin)';
 
   if (timeline.kind === 'regular') {
     const count = timeline.epochCount;
@@ -150,7 +155,6 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
     if (!unit) problems.push(`unknown unit of time "${String(timeline.units)}"`);
     if (problems.length === 0) {
       for (let i = 1; i < (count as number); i++) points.push({ height: tidy(i * (duration as number) * unit.years - shift) });
-      if (points.length > 0 && points[0].height <= 0) problems.push(tooLate);
     }
   } else if (timeline.kind === 'dates') {
     const dates = timeline.dates ?? [];
@@ -166,7 +170,9 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
           continue;
         }
         const height = tidy(mostRecent - parsed.value);
-        if (height <= 0) problems.push(`${text.trim()} is not before the most recent sample`);
+        // with an origin, a date may be after the most recent sample, up to the origin
+        if (origin === undefined && height <= 0) problems.push(`${text.trim()} is not before the most recent sample`);
+        else if (origin !== undefined && tidy(origin - parsed.value) <= 0) problems.push(`${text.trim()} is not before the origin`);
         else points.push({ height, label: text.trim() });
       }
     }
@@ -180,7 +186,6 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
       }
       points.push({ height: shift === 0 ? height : tidy(height - shift) });
     }
-    if (problems.length === 0 && points.some((p) => p.height <= 0)) problems.push(tooLate);
   } else {
     problems.push(`unknown kind of timeline "${String((timeline as Timeline).kind)}"`);
   }
@@ -188,6 +193,12 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
   points = points.sort((a, b) => a.height - b.height);
   if (points.some((p, i) => i > 0 && p.height === points[i - 1].height)) {
     problems.push('two transitions are at the same time');
+  }
+  // transitions at or after the most recent sample are set aside: the tree has no part after them
+  const after = points.filter((p) => p.height <= 0).map((p) => p.height);
+  points = points.filter((p) => p.height > 0);
+  if (problems.length === 0 && points.length === 0) {
+    problems.push('every transition is at or after the most recent sample, so the whole tree is in one epoch');
   }
   if (problems.length > 0) return { problems };
 
@@ -197,7 +208,7 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
   const epochs = transitions.map((label, i) => (i === 0 ? `after ${label}` : `${label} to ${transitions[i - 1]}`));
   epochs.push(`before ${transitions[transitions.length - 1]}`);
   return {
-    timeline: { id: timeline.id, name: timeline.name, epochsId: `${timeline.name}.epochs`, timesId: `${timeline.name}.epochs.times`, heights: points.map((p) => p.height), transitions, epochs },
+    timeline: { id: timeline.id, name: timeline.name, epochsId: `${timeline.name}.epochs`, timesId: `${timeline.name}.epochs.times`, after, heights: points.map((p) => p.height), transitions, epochs },
     problems: [],
   };
 }
@@ -258,7 +269,11 @@ export function epochsForm(
         : scale === 'calendar' && from.calendar
           ? from.calendar
           : String(roundTime(from.value));
-  if (timeline.kind === 'regular') {
+  // how long after the most recent sample the origin is
+  const shift = from === undefined || mostRecent === undefined ? 0 : from.value - mostRecent;
+  // Transitions after the most recent sample are left out, as BEAST takes none there. What is left of
+  // epochs of equal duration is then written as the times of its transitions.
+  if (timeline.kind === 'regular' && resolved.after.length === 0) {
     return {
       form: 'regular',
       epochCount: timeline.epochCount as number,
@@ -271,6 +286,7 @@ export function epochsForm(
     // most recent first, as the epochs are numbered
     const dates = (timeline.dates ?? [])
       .map((text) => ({ text: text.trim(), value: (parseDate(text) as { value: number }).value }))
+      .filter((d) => roundTime(mostRecent - d.value) > 0)
       .sort((a, b) => b.value - a.value);
     if (dates.every((d) => isCalendarDay(d.text))) {
       return { form: 'calendar', dates: dates.map((d) => padCalendarDay(d.text)) };
@@ -286,12 +302,17 @@ export function epochsForm(
   // times before the origin, which is the most recent sample when no origin is set
   let heights = resolved.heights;
   if (from !== undefined) {
-    // worked out from what was given, not from the heights, so as to round only once
-    const given =
-      timeline.kind === 'dates'
-        ? (timeline.dates ?? []).map((text) => from.value - (parseDate(text) as { value: number }).value)
-        : (timeline.heights ?? []);
-    heights = given.map(roundTime).sort((a, b) => a - b);
+    if (timeline.kind === 'regular') {
+      heights = resolved.heights.map((h) => roundTime(h + shift));
+    } else {
+      // worked out from what was given, not from the heights, so as to round only once
+      const given =
+        timeline.kind === 'dates'
+          ? (timeline.dates ?? []).map((text) => from.value - (parseDate(text) as { value: number }).value)
+          : (timeline.heights ?? []);
+      // only those before the most recent sample
+      heights = given.map(roundTime).filter((h) => roundTime(h - shift) > 0).sort((a, b) => a - b);
+    }
   }
   return { form: 'heights', heights, ...(originText === undefined ? {} : { origin: originText }) };
 }

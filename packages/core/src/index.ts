@@ -9,6 +9,7 @@ export * from './trait-edit';
 export * from './priors';
 export * from './taxonsets';
 export * from './timeline';
+export * from './timeaxis';
 export * from './partitions';
 export * from './module-api';
 export * from './registry';

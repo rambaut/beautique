@@ -192,3 +192,29 @@ describe('time scales', () => {
     expect(convertTimeline(regular, 'age', 2021)).toBe(regular);
   });
 });
+
+describe('transitions after the most recent sample', () => {
+  it('are set aside when epochs are counted back from a later origin', () => {
+    // epochs of half a year back from 2021.2, with the most recent sample at 2020.5
+    const timeline: Timeline = { ...base, kind: 'regular', epochCount: 5, duration: 6, units: 'months' };
+    const { timeline: resolved, problems } = resolveTimeline(timeline, 2020.5, 2021.2);
+    expect(problems).toEqual([]);
+    // transitions at 2020.7, 2020.2, 2019.7 and 2019.2: the first is after the most recent sample
+    expect(resolved?.after).toEqual([-0.2]);
+    expect(resolved?.heights).toEqual([0.3, 0.8, 1.3]);
+    expect(resolved?.epochs).toHaveLength(4);
+    expect(resolved?.epochs[0]).toBe('after 2020.2');
+  });
+
+  it('are none without an origin', () => {
+    const timeline: Timeline = { ...base, kind: 'heights', heights: [1, 2] };
+    expect(resolveTimeline(timeline, 2020.5).timeline?.after).toEqual([]);
+  });
+
+  it('cannot be all of them', () => {
+    const timeline: Timeline = { ...base, kind: 'heights', heights: [0.1, 0.2] };
+    expect(resolveTimeline(timeline, 2020.5, 2021).problems).toEqual([
+      'every transition is at or after the most recent sample, so the whole tree is in one epoch',
+    ]);
+  });
+});
