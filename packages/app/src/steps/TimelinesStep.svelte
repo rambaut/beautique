@@ -109,10 +109,10 @@
 
 {#if selected}
   <section class="card wide fill long">
-    <h2>Edit “{selected.name}”</h2>
+    <!--><h2>Edit “{selected.name}”</h2><-->
     <div class="field" class:invalid={problem !== null}>
-      <label for="timeline-name">Name</label>
       <div class="control">
+        <label for="timeline-name">Name</label>
         <input id="timeline-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
       </div>
       {#if problem}<p class="message">The timeline {problem}</p>{/if}
