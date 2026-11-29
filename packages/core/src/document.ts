@@ -27,6 +27,30 @@ export interface ModelInstance {
   options: OptionValues;
 }
 
+/**
+ * What the codon-position classes of a partition share. BEAUti puts these the other way round, as
+ * things to unlink; each is false (not shared: every class has its own) unless set.
+ */
+export interface CodonLinks {
+  /** The parameters of the substitution model, other than the base frequencies. */
+  substitution?: boolean;
+  /** The base frequencies. */
+  frequencies?: boolean;
+  /** The parameters of the model of rate heterogeneity among sites. */
+  heterogeneity?: boolean;
+}
+
+/** Carried by each of the partitions that a partition was split into by codon position. */
+export interface CodonSplit {
+  /** The id the partition had before it was split, and has again if the split is undone. The same for every class. */
+  group: string;
+  /** The name of the partition that was split. */
+  name: string;
+  /** The sites of the partition that was split; all the sites of the alignment when absent. */
+  sites?: SiteRange[];
+  link?: CodonLinks;
+}
+
 export interface Partition {
   id: string;
   /** Display name; empty in a template means "take the alignment's name". */
@@ -35,6 +59,12 @@ export interface Partition {
   alignment: string | null;
   /** The alignment columns in this partition; all of them when absent. */
   sites?: SiteRange[];
+  /**
+   * Set when this is one class of codon positions of a partition that was split by codon position.
+   * The classes always have the same models as the first of them (its module and options are used
+   * for all), each with a relative rate of its own, and share the parameters that `link` says.
+   */
+  codon?: CodonSplit;
   substitution: string;
   /** Optional: null means no among-site rate heterogeneity. */
   siteHeterogeneity: string | null;

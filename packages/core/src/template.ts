@@ -9,7 +9,7 @@
 
 import { mcmcSchema, schemaRefs, type AnalysisDocument } from './document';
 import { SLOT_LABELS, type Slot } from './module-api';
-import { setInstanceModule, usedInstanceIds } from './partitions';
+import { codonFollowers, setInstanceModule, usedInstanceIds } from './partitions';
 import type { ModuleRegistry } from './registry';
 import { coerceValue, isVisible, resolveOptions, validateField, type FieldSchema } from './schema';
 
@@ -56,8 +56,10 @@ export function listSettings(doc: AnalysisDocument, registry: ModuleRegistry): S
     doc.tree.treePrior,
     ...(doc.traits ?? []).map((t) => t.model),
   ]);
+  // the models of the later classes of codon positions have the settings of the first class
+  const followers = codonFollowers(doc);
   for (const instance of doc.components) {
-    if (!used.has(instance.id)) continue;
+    if (!used.has(instance.id) || followers.has(instance.id)) continue;
     const module = registry.get(instance.module);
     const modulePath = `models.${instance.id}.module`;
     settings.push({

@@ -71,8 +71,8 @@ test('import a FASTA file, adjust settings and download the XML', async ({ page 
   expect(readFileSync(fromApp, 'utf8')).toBe(readFileSync(fromCli, 'utf8'));
 
   await page.screenshot({ path: 'out/app-generate.png' });
-  await go(page, 'Substitution');
-  await page.screenshot({ path: 'out/app-substitution.png' });
+  await go(page, 'Partitions');
+  await page.screenshot({ path: 'out/app-partitions.png' });
   expect(problems).toEqual([]);
 });
 
@@ -86,24 +86,54 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await expect(page.getByText('71 taxa in total')).toBeVisible();
 
-  // codon partitions: 654 sites split 436 / 218, each with its own substitution model
+  // one partition for the file; its models are chosen under the table
   await go(page, 'Partitions');
-  await page.getByLabel('YFV', { exact: true }).selectOption('12+3');
-  await expect(main.getByRole('row', { name: /^CP1\+2/ })).toContainText('436');
-  await expect(main.getByRole('row', { name: /^CP3/ })).toContainText('218');
-  await expect(preview).toContainText('<relativeRate weight="3">');
+  const partition = main.getByRole('row', { name: /^YFV/ });
+  await expect(partition).toContainText('654');
+  await expect(partition).toContainText('HKY + Gamma');
+  await expect(page.getByLabel('Unlink base frequencies across codon positions')).toBeDisabled();
 
-  // linking CP3 to the other substitution model and separating it again
-  await page.getByLabel('Substitution model for CP3').selectOption({ index: 0 });
-  await expect(preview).not.toContainText('relativeRate');
-  await page.getByLabel('Substitution model for CP3').selectOption('Separate copy');
+  // split by codon position: still one partition in the table, with a model and a relative rate for each class
+  await page.getByLabel('Partition into codon positions').selectOption('12+3');
+  await expect(partition).toContainText('(1 + 2), 3');
+  await expect(main.getByRole('row')).toHaveCount(2);
+  await expect(preview).toContainText('<relativeRate weight="3">');
+  await expect(preview).toContainText('id="CP1+2.kappa"');
+  await expect(preview).toContainText('id="CP3.kappa"');
+  // nothing is shared across the codon positions to begin with, as in BEAUti
+  for (const what of ['substitution rate parameters', 'rate heterogeneity model', 'base frequencies']) {
+    await expect(page.getByLabel(`Unlink ${what} across codon positions`)).toBeChecked();
+  }
+
+  // the model is the partition's: it is the model of every codon position
+  await page.getByLabel('Substitution model', { exact: true }).selectOption('substitution.gtr');
+  await expect(partition).toContainText('GTR + Gamma');
+  await expect(preview).toContainText('id="CP1+2.gtr.rates"');
+  await expect(preview).toContainText('id="CP3.gtr.rates"');
+  await page.getByLabel('Substitution model', { exact: true }).selectOption('substitution.hky');
   await expect(preview).toContainText('id="CP3.kappa"');
 
-  await go(page, 'Substitution');
-  await main.locator('section.card', { hasText: 'CP1+2' }).getByLabel('Model', { exact: true }).selectOption('substitution.gtr');
-  await expect(preview).toContainText('id="CP1+2.gtr.rates"');
-  await main.locator('section.card', { hasText: 'CP3' }).getByLabel('Among-site rate heterogeneity model').selectOption('');
-  await expect(preview).not.toContainText('CP3.alpha');
+  // linking across codon positions leaves one set of parameters, and still a relative rate for each
+  await page.getByLabel('Unlink substitution rate parameters across codon positions').uncheck();
+  await expect(preview).not.toContainText('id="CP3.kappa"');
+  await expect(preview).toContainText('<parameter idref="CP1+2.kappa"/>');
+  await expect(preview).toContainText('id="CP3.nu"');
+  await page.getByLabel('Unlink substitution rate parameters across codon positions').check();
+  await expect(preview).toContainText('id="CP3.kappa"');
+  await page.getByLabel('Unlink rate heterogeneity model across codon positions').uncheck();
+  await expect(preview).toContainText('id="CP1+2.alpha"');
+  await expect(preview).not.toContainText('id="CP3.alpha"');
+  await page.getByLabel('Unlink base frequencies across codon positions').uncheck();
+  await expect(preview).not.toContainText('id="CP3.frequencies"');
+  await page.getByLabel('Unlink base frequencies across codon positions').check();
+
+  // no rate heterogeneity, for every codon position, and back
+  await page.getByLabel('Among-site rate heterogeneity model').selectOption('');
+  await expect(partition).toContainText('HKY');
+  await expect(preview).not.toContainText('gammaShape');
+  await page.getByLabel('Among-site rate heterogeneity model').selectOption('siteHeterogeneity.gamma');
+  await expect(preview).toContainText('id="CP1+2.alpha"');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-partitions.png') });
 
   await go(page, 'Clock');
   await page.getByLabel('Model', { exact: true }).selectOption('clock.uncorrelated');
@@ -150,7 +180,11 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await page.locator('header input[type=file]').setInputFiles(project);
   await expect(page.locator('.doc-name')).toHaveText('YFV_full');
   await go(page, 'Partitions');
-  await expect(main.getByRole('row', { name: /^CP3/ })).toContainText('218');
+  // the reopened project has the partition split as it was, with what its codon positions share
+  await expect(main.getByRole('row', { name: /^YFV/ })).toContainText('(1 + 2), 3');
+  await expect(page.getByLabel('Partition into codon positions')).toHaveValue('12+3');
+  await expect(page.getByLabel('Unlink rate heterogeneity model across codon positions')).not.toBeChecked();
+  await expect(page.getByLabel('Unlink base frequencies across codon positions')).toBeChecked();
   await go(page, 'Generate');
   const dir = mkdtempSync(join(tmpdir(), 'beautique-e2e-'));
   const reopened = join(dir, 'reopened.xml');

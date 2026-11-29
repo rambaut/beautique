@@ -35,7 +35,7 @@ test('start from a built-in template and answer only what it asks for', async ({
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Template', level: 1 })).toBeVisible();
-  await expect(steps).toHaveCount(15);
+  await expect(steps).toHaveCount(14);
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'template-chooser.png') });
 
   // choosing a template leaves four steps, and says what the template is
@@ -80,7 +80,7 @@ test('start from a built-in template and answer only what it asks for', async ({
 
   // everything the template decided can still be seen and changed
   await page.getByRole('button', { name: 'Show all steps' }).click();
-  await expect(steps).toHaveCount(15);
+  await expect(steps).toHaveCount(14);
   await go(page, 'Clock');
   await expect(page.getByLabel('Model', { exact: true })).toHaveValue('clock.uncorrelated');
 
@@ -99,7 +99,7 @@ test('start from a built-in template and answer only what it asks for', async ({
   await go(page, 'Generate');
   await main.getByRole('button', { name: /^No date could be read from 71 of 71 taxon labels/ }).click();
   await expect(page.getByRole('heading', { name: 'Taxa and dates', level: 1 })).toBeVisible();
-  await expect(steps).toHaveCount(15);
+  await expect(steps).toHaveCount(14);
 
   expect(problems).toEqual([]);
 });
@@ -125,8 +125,8 @@ test('load a module file, save the design as a template and use the template', a
   await main.getByRole('button', { name: 'Design the analysis step by step' }).click();
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await expect(page.getByText('71 taxa in total')).toBeVisible();
-  await go(page, 'Substitution');
-  await page.getByLabel('Model', { exact: true }).selectOption('substitution.tn93');
+  await go(page, 'Partitions');
+  await page.getByLabel('Substitution model', { exact: true }).selectOption('substitution.tn93');
   await expect(preview).toContainText('<TN93Model id="tn93">');
   await page.getByLabel('Start both transition rates at the same value').uncheck();
   await page.getByLabel('Initial C-T transition rate').fill('3.5');

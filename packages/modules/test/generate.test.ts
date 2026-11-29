@@ -7,6 +7,12 @@ import {
   defineModule,
   generate,
   listSettings,
+  codonSchemeOf,
+  setInstanceModule,
+  setRowSiteHeterogeneity,
+  setCodonLinks,
+  setRowCodonScheme,
+  partitionRows,
   makeTemplate,
   openSettings,
   linkPartition,
@@ -311,6 +317,127 @@ describe('partitions', () => {
     const xml = xmlOf(doc);
     expect(xml).toContain('<patterns id="patterns" from="1" strip="false">');
     expect(xml).not.toContain('relativeRate');
+  });
+
+  it('shows the classes of a codon split as one partition', () => {
+    const doc = coding();
+    expect(partitionRows(doc).map((r) => [r.id, r.name, r.scheme, r.partitions.length])).toEqual([['a1', 'gene', 'none', 1]]);
+    setRowCodonScheme(doc, 'a1', '1+2+3');
+    const [row] = partitionRows(doc);
+    expect([row.id, row.name, row.scheme, row.partitions.length]).toEqual(['a1', 'gene', '1+2+3', 3]);
+    expect(row.links).toEqual({ substitution: false, frequencies: false, heterogeneity: false });
+    expect(codonSchemeOf(doc, 'a1')).toBe('1+2+3');
+    // from one split to the other, and back to none, keeps the partition what it was
+    setRowCodonScheme(doc, 'a1', '12+3');
+    expect(doc.partitions.map((p) => p.name)).toEqual(['CP1+2', 'CP3']);
+    setRowCodonScheme(doc, 'a1', 'none');
+    expect(doc.partitions.map((p) => [p.id, p.name, p.codon])).toEqual([['a1', 'gene', undefined]]);
+  });
+
+  it('shares what the codon positions are told to share, and keeps a relative rate for each', () => {
+    const doc = coding();
+    setRowCodonScheme(doc, 'a1', '1+2+3');
+    const ids = (xml: string, name: string): string[] => [...xml.matchAll(new RegExp(`<parameter id="([^"]*${name})"`, 'g'))].map((m) => m[1]);
+
+    // nothing shared, as BEAUti has it to begin with
+    let xml = xmlOf(doc);
+    expect(ids(xml, 'kappa')).toEqual(['CP1.kappa', 'CP2.kappa', 'CP3.kappa']);
+    expect(ids(xml, 'frequencies')).toHaveLength(3);
+    expect(ids(xml, 'alpha')).toHaveLength(3);
+
+    // the rates of the substitution model shared: one kappa, used by the model of every position
+    setCodonLinks(doc, 'a1', { substitution: true });
+    xml = xmlOf(doc);
+    checkReferences(xml);
+    expect(ids(xml, 'kappa')).toEqual(['CP1.kappa']);
+    expect(xml).toMatch(/<HKYModel id="CP2.hky">[\s\S]*?<kappa>\s*<parameter idref="CP1.kappa"\/>\s*<\/kappa>/);
+    expect(xml.match(/<scaleOperator[^>]*>\s*<parameter idref="CP\d.kappa"\/>/g)).toHaveLength(1);
+    expect(xml.match(/<parameter idref="CP1.kappa"\/>\s*<\/logNormalPrior>/g)).toHaveLength(1);
+    // the frequencies and the rate heterogeneity are still each position's own, as are the relative rates
+    expect(ids(xml, 'frequencies')).toHaveLength(3);
+    expect(ids(xml, 'alpha')).toHaveLength(3);
+    expect(ids(xml, 'nu')).toEqual(['CP1.nu', 'CP2.nu', 'CP3.nu']);
+    expect(xml.match(/<siteModel id=/g)).toHaveLength(3);
+
+    // everything shared: one of each, and still three relative rates
+    setCodonLinks(doc, 'a1', { frequencies: true, heterogeneity: true });
+    xml = xmlOf(doc);
+    checkReferences(xml);
+    expect(ids(xml, 'kappa')).toEqual(['CP1.kappa']);
+    expect(ids(xml, 'frequencies')).toEqual(['CP1.frequencies']);
+    expect(ids(xml, 'alpha')).toEqual(['CP1.alpha']);
+    expect(xml).toMatch(/<siteModel id="CP3.siteModel">[\s\S]*?<gammaShape gammaCategories="4">\s*<parameter idref="CP1.alpha"\/>/);
+    expect(xml.match(/<deltaExchange[^>]*>\s*<parameter idref="CP\d.frequencies"\/>/g)).toHaveLength(1);
+    expect(ids(xml, 'nu')).toHaveLength(3);
+    expect(generate(doc, registry).parameters.map((p) => p.id).filter((id) => /kappa|alpha|frequencies/.test(id))).toEqual([
+      'CP1.kappa',
+      'CP1.frequencies',
+      'CP1.alpha',
+    ]);
+
+    // unlinking the base frequencies alone gives each position its own again
+    setCodonLinks(doc, 'a1', { frequencies: false });
+    expect(ids(xmlOf(doc), 'frequencies')).toHaveLength(3);
+    expect(partitionRows(doc)[0].links).toEqual({ substitution: true, frequencies: false, heterogeneity: true });
+  });
+
+  it('gives every codon position the models of the partition', () => {
+    const doc = coding();
+    setRowCodonScheme(doc, 'a1', '12+3');
+    const [row] = partitionRows(doc);
+    // the model is chosen once, for the partition: it is that of the first class
+    setInstanceModule(doc, row.partitions[0].substitution, 'substitution.gtr');
+    let xml = xmlOf(doc);
+    expect(xml.match(/<gtrModel id=/g)).toHaveLength(2);
+    expect(xml).not.toContain('<HKYModel');
+    // its settings are listed once
+    expect(listSettings(doc, registry).filter((s) => /^models\.substitution[^.]*\.module$/.test(s.path))).toHaveLength(1);
+    // rate heterogeneity is taken off, or put on, for every position
+    setRowSiteHeterogeneity(doc, 'a1', null);
+    xml = xmlOf(doc);
+    expect(xml).not.toContain('gammaShape');
+    setRowSiteHeterogeneity(doc, 'a1', 'siteHeterogeneity.gamma');
+    xml = xmlOf(doc);
+    checkReferences(xml);
+    expect(xml.match(/<gammaShape /g)).toHaveLength(2);
+    expect(doc.partitions.every((p) => p.siteHeterogeneity !== null)).toBe(true);
+  });
+
+  it('splits a character set by codon position within its own sites', () => {
+    const nexus = `#NEXUS
+begin data;
+dimensions ntax=3 nchar=12;
+format datatype=dna;
+matrix
+A|2001 ATGAAACCCGGG
+B|2002 ATGAAGCCCGGA
+C|2003 ATGAAGCCAGGA
+;
+end;
+begin sets;
+charset first = 1-6;
+charset second = 7-12;
+end;
+`;
+    const doc = bindData(defaultTemplate(), [alignmentFromText(nexus, 'a1', 'genes')]);
+    expect(partitionRows(doc).map((r) => r.name)).toEqual(['first', 'second']);
+    const second = partitionRows(doc)[1];
+    unlinkPartition(doc, second.partitions[0].id, 'substitution');
+    setRowCodonScheme(doc, second.id, '12+3');
+    expect(partitionRows(doc).map((r) => [r.name, r.scheme])).toEqual([['first', 'none'], ['second', '12+3']]);
+    const split = doc.partitions.filter((p) => p.codon);
+    expect(split.map((p) => p.name)).toEqual(['second.CP1+2', 'second.CP3']);
+    expect(split[1].sites).toEqual([{ from: 9, to: 12, every: 3 }]);
+    const xml = xmlOf(doc);
+    checkReferences(xml);
+    expect(xml).toContain('from="9" to="12" every="3"');
+    expect(xml.match(/<siteModel id=/g)).toHaveLength(3);
+    // the other character set is as it was
+    setRowCodonScheme(doc, second.id, 'none');
+    expect(doc.partitions.map((p) => [p.name, p.sites])).toEqual([
+      ['first', [{ from: 1, to: 6 }]],
+      ['second', [{ from: 7, to: 12 }]],
+    ]);
   });
 
   it('links and unlinks substitution models and clocks between partitions', () => {

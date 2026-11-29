@@ -38,7 +38,7 @@
     <h2>{SLOT_LABELS[kind]}{#if qualifier}<span class="qualifier">{qualifier}</span>{/if}</h2>
   {/if}
   <div class="field">
-    <label for={selectId}>{nested ? `${SLOT_LABELS[kind]} model` : 'Model'}</label>
+    <label for={selectId}>{nested ? (/model$/i.test(SLOT_LABELS[kind]) ? SLOT_LABELS[kind] : `${SLOT_LABELS[kind]} model`) : 'Model'}</label>
     {#if module?.description || module?.citation}
       <Info about={module.label}>
         {module.description}

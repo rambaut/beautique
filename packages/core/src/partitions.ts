@@ -5,7 +5,7 @@
  */
 
 import type { CharSet, SiteRange } from './data';
-import type { AnalysisDocument, ModelInstance, Partition } from './document';
+import type { AnalysisDocument, CodonLinks, ModelInstance, Partition } from './document';
 import type { Slot } from './module-api';
 
 export type CodonScheme = 'none' | '12+3' | '1+2+3';
@@ -149,57 +149,232 @@ function sameRanges(a: SiteRange[] | undefined, b: SiteRange[]): boolean {
   return JSON.stringify(a ?? []) === JSON.stringify(b);
 }
 
-/** How an alignment is currently split by codon position ('custom' for any other split). */
-export function codonSchemeOf(doc: AnalysisDocument, alignmentId: string): CodonScheme | 'custom' {
-  const partitions = doc.partitions.filter((p) => p.alignment === alignmentId);
-  if (partitions.length === 1 && !partitions[0].sites) return 'none';
+/**
+ * A partition as it is shown and edited: one for each input file (or each character set of a NEXUS
+ * file), whether or not it is split by codon position. A split one is several partitions of the
+ * document, one for each class of codon positions.
+ */
+export interface PartitionRow {
+  /** The id of the partition: that of the document's partition, or of the group of its codon classes. */
+  id: string;
+  name: string;
+  alignment: string | null;
+  /** The sites of the whole partition; all the sites of the alignment when absent. */
+  sites?: SiteRange[];
+  scheme: CodonScheme;
+  /** The document's partitions: one, or one for each class of codon positions, the first of which holds the models. */
+  partitions: Partition[];
+  /** What the classes of codon positions share. */
+  links: Required<CodonLinks>;
+}
+
+const NO_LINKS: Required<CodonLinks> = { substitution: false, frequencies: false, heterogeneity: false };
+
+/** The scheme that a run of partitions of one alignment makes, when they are written without `codon`. */
+function legacyScheme(partitions: Partition[]): CodonScheme | null {
   for (const [scheme, classes] of Object.entries(CODON_CLASSES)) {
     if (classes.length === partitions.length && classes.every((c, i) => sameRanges(partitions[i].sites, c.ranges))) {
       return scheme as CodonScheme;
     }
   }
-  return 'custom';
+  return null;
+}
+
+/** The partitions of a document as rows: the classes of a codon split together as one. */
+export function partitionRows(doc: AnalysisDocument): PartitionRow[] {
+  const rows: PartitionRow[] = [];
+  const done = new Set<Partition>();
+  for (const partition of doc.partitions) {
+    if (done.has(partition)) continue;
+    let members = [partition];
+    let row: Omit<PartitionRow, 'partitions'> = {
+      id: partition.id,
+      name: partition.name,
+      alignment: partition.alignment,
+      ...(partition.sites ? { sites: partition.sites } : {}),
+      scheme: 'none',
+      links: NO_LINKS,
+    };
+    if (partition.codon) {
+      const { group, name, sites, link } = partition.codon;
+      members = doc.partitions.filter((p) => p.codon?.group === group && p.alignment === partition.alignment);
+      row = {
+        id: group,
+        name,
+        alignment: partition.alignment,
+        ...(sites ? { sites } : {}),
+        scheme: members.length === 2 ? '12+3' : '1+2+3',
+        links: { ...NO_LINKS, ...link },
+      };
+    } else {
+      // a split written before partitions carried `codon`: all the partitions of the alignment, by position
+      const same = doc.partitions.filter((p) => p.alignment === partition.alignment && !p.codon);
+      const scheme = same[0] === partition ? legacyScheme(same) : null;
+      if (scheme) {
+        members = same;
+        const name = partition.name.includes('.') ? partition.name.slice(0, partition.name.lastIndexOf('.')) : '';
+        row = { id: partition.alignment ?? 'partition', name, alignment: partition.alignment, scheme, links: NO_LINKS };
+      }
+    }
+    for (const member of members) done.add(member);
+    rows.push({ ...row, partitions: members });
+  }
+  return rows;
+}
+
+/** The sites of one class of codon positions within a partition's sites; null if those cannot be split by codon position. */
+function codonSites(base: SiteRange[] | undefined, positions: SiteRange[]): SiteRange[] | null {
+  if (!base || base.length === 0) return positions.map((r) => ({ ...r }));
+  if (base.some((r) => r.every !== undefined && r.every > 1)) return null;
+  // the first site of each range is at codon position 1
+  return base.flatMap((range) =>
+    positions.map((position) => ({ ...range, from: (range.from ?? 1) + (position.from ?? 1) - 1, every: 3 })),
+  );
+}
+
+/** Whether a partition can be split by codon position: not when its sites are already every second or third site. */
+export function canSplitByCodon(row: PartitionRow): boolean {
+  return codonSites(row.sites, CODON_CLASSES['12+3'][0].ranges) !== null;
+}
+
+/** How an alignment is currently split by codon position ('custom' when its partitions are not all split the same way). */
+export function codonSchemeOf(doc: AnalysisDocument, alignmentId: string): CodonScheme | 'custom' {
+  const schemes = new Set(partitionRows(doc).filter((r) => r.alignment === alignmentId).map((r) => r.scheme));
+  return schemes.size === 1 ? [...schemes][0] : 'custom';
 }
 
 /**
- * Split an alignment by codon position, or undo the split. Each codon class
- * gets its own copy of the substitution and rate heterogeneity models; they
- * keep sharing the clock.
+ * Split a partition by codon position, or undo the split. Each class of codon positions has a relative
+ * rate of its own and, unless they are linked with `setCodonLinks`, parameters of its own for the
+ * substitution model and for rate heterogeneity among sites; they keep sharing the clock.
  */
-export function setCodonScheme(doc: AnalysisDocument, alignment: AlignmentInfo, scheme: CodonScheme): void {
-  const existing = doc.partitions.filter((p) => p.alignment === alignment.id);
-  if (existing.length === 0) return;
-  const base = existing[0];
+export function setRowCodonScheme(doc: AnalysisDocument, rowId: string, scheme: CodonScheme): void {
+  const row = partitionRows(doc).find((r) => r.id === rowId);
+  if (!row || row.scheme === scheme) return;
+  if (scheme !== 'none' && !canSplitByCodon(row)) throw new Error(`"${row.name}" cannot be split by codon position`);
+  const base = row.partitions[0];
   const index = doc.partitions.indexOf(base);
-  doc.partitions = doc.partitions.filter((p) => p.alignment !== alignment.id);
+  const members = new Set(row.partitions);
+  doc.partitions = doc.partitions.filter((p) => !members.has(p));
   const sole = doc.partitions.length === 0;
+  // the models stay those of the first class; a model shared with another partition is copied, so
+  // that the split does not reach into that partition
+  const shared = (slot: 'substitution' | 'siteHeterogeneity'): boolean =>
+    base[slot] !== null && doc.partitions.some((p) => p[slot] === base[slot]);
 
   const replacement: Partition[] = [];
   if (scheme === 'none') {
     replacement.push({
-      id: uniquePartitionId(doc, alignment.id),
-      name: alignment.name,
-      alignment: alignment.id,
+      id: uniquePartitionId(doc, row.id),
+      name: row.name,
+      alignment: row.alignment,
+      ...(row.sites ? { sites: row.sites } : {}),
       substitution: base.substitution,
       siteHeterogeneity: base.siteHeterogeneity,
       clock: base.clock,
     });
   } else {
+    const link = row.scheme === 'none' ? undefined : base.codon?.link;
     CODON_CLASSES[scheme].forEach((codonClass, i) => {
-      replacement.push({
-        id: uniquePartitionId(doc, `${alignment.id}:${codonClass.label}`),
-        name: sole ? codonClass.label : `${alignment.name}.${codonClass.label}`,
-        alignment: alignment.id,
-        sites: codonClass.ranges.map((r) => ({ ...r })),
-        substitution: i === 0 ? base.substitution : cloneInstance(doc, base.substitution),
-        siteHeterogeneity:
-          i === 0 || base.siteHeterogeneity === null ? base.siteHeterogeneity : cloneInstance(doc, base.siteHeterogeneity),
+      const own = (slot: 'substitution' | 'siteHeterogeneity'): string | null => {
+        const id = base[slot];
+        return id === null ? null : i === 0 && !shared(slot) ? id : cloneInstance(doc, id);
+      };
+      const partition: Partition = {
+        id: uniquePartitionId(doc, `${row.id}:${codonClass.label}`),
+        name: sole && row.name === '' ? codonClass.label : sole ? codonClass.label : `${row.name}.${codonClass.label}`,
+        alignment: row.alignment,
+        sites: codonSites(row.sites, codonClass.ranges) as SiteRange[],
+        codon: { group: row.id, name: row.name, ...(row.sites ? { sites: row.sites } : {}), ...(link ? { link } : {}) },
+        substitution: own('substitution') as string,
+        siteHeterogeneity: own('siteHeterogeneity'),
         clock: base.clock,
-      });
-      doc.partitions.splice(index + i, 0, replacement[i]);
+      };
+      replacement.push(partition);
+      // in place as they are made, so that the ids of the next are unique
+      doc.partitions.splice(index + i, 0, partition);
     });
   }
   if (scheme === 'none') doc.partitions.splice(index, 0, ...replacement);
+  finish(doc);
+}
+
+/** Split every partition of an alignment by codon position, or undo the split. */
+export function setCodonScheme(doc: AnalysisDocument, alignment: AlignmentInfo, scheme: CodonScheme): void {
+  for (const row of partitionRows(doc).filter((r) => r.alignment === alignment.id)) setRowCodonScheme(doc, row.id, scheme);
+}
+
+/** Say what the classes of codon positions of a partition share. */
+export function setCodonLinks(doc: AnalysisDocument, rowId: string, links: CodonLinks): void {
+  const row = partitionRows(doc).find((r) => r.id === rowId);
+  if (!row || row.scheme === 'none') return;
+  for (const partition of row.partitions) {
+    // a split written before partitions carried `codon` is given it
+    const codon = partition.codon ?? { group: row.id, name: row.name };
+    const link = { ...codon.link, ...links };
+    const kept = Object.fromEntries(Object.entries(link).filter(([, shared]) => shared === true));
+    partition.codon = { ...codon, link: kept };
+    if (Object.keys(kept).length === 0) delete partition.codon.link;
+  }
+}
+
+/**
+ * The model instances that only stand for a parameter set: those of the second and later classes of
+ * codon positions, which take their module and options from the first class. Each is mapped to the
+ * instance it follows, with which of its parameters are that instance's own.
+ */
+export function codonFollowers(
+  doc: AnalysisDocument,
+): Map<string, { leader: string; shares: (parameter: string) => boolean }> {
+  const followers = new Map<string, { leader: string; shares: (parameter: string) => boolean }>();
+  for (const row of partitionRows(doc)) {
+    const [first, ...rest] = row.partitions;
+    for (const partition of rest) {
+      if (partition.substitution !== first.substitution) {
+        followers.set(partition.substitution, {
+          leader: first.substitution,
+          shares: (name) => (name === 'frequencies' ? row.links.frequencies : row.links.substitution),
+        });
+      }
+      if (partition.siteHeterogeneity !== null && first.siteHeterogeneity !== null && partition.siteHeterogeneity !== first.siteHeterogeneity) {
+        followers.set(partition.siteHeterogeneity, { leader: first.siteHeterogeneity, shares: () => row.links.heterogeneity });
+      }
+    }
+  }
+  return followers;
+}
+
+/** Choose (or, with null, remove) the model of rate heterogeneity among sites of a partition, for all its codon classes. */
+export function setRowSiteHeterogeneity(doc: AnalysisDocument, rowId: string, moduleId: string | null): void {
+  const row = partitionRows(doc).find((r) => r.id === rowId);
+  if (!row) return;
+  if (row.partitions.length === 1) {
+    setSiteHeterogeneity(doc, row.partitions[0].substitution, moduleId);
+    return;
+  }
+  for (const partition of row.partitions) {
+    if (moduleId === null) partition.siteHeterogeneity = null;
+    else if (partition.siteHeterogeneity !== null) setInstanceModule(doc, partition.siteHeterogeneity, moduleId);
+    else {
+      const id = newInstanceId(doc, 'siteHeterogeneity');
+      doc.components.push({ id, slot: 'siteHeterogeneity', module: moduleId, name: id, options: {} });
+      partition.siteHeterogeneity = id;
+    }
+  }
+  finish(doc);
+}
+
+/** Make every codon class of a partition use another partition's clock, or (with null) a copy of its own. */
+export function setRowClock(doc: AnalysisDocument, rowId: string, clockId: string | null): void {
+  const row = partitionRows(doc).find((r) => r.id === rowId);
+  if (!row) return;
+  const members = new Set(row.partitions);
+  const current = row.partitions[0].clock;
+  if (clockId === null) {
+    if (!doc.partitions.some((p) => !members.has(p) && p.clock === current)) return;
+    clockId = cloneInstance(doc, current);
+  }
+  for (const partition of row.partitions) partition.clock = clockId;
   finish(doc);
 }
 

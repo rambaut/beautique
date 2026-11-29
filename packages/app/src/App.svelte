@@ -97,7 +97,7 @@
       <TraitsStep />
     {:else if app.step === 'partitions'}
       <PartitionsStep />
-    {:else if app.step === 'substitution' || app.step === 'clock' || app.step === 'tree'}
+    {:else if app.step === 'clock' || app.step === 'tree'}
       <ModelSteps step={app.step} />
     {:else if app.step === 'priors'}
       <PriorsStep />

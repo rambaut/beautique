@@ -16,6 +16,8 @@ import {
   modulesFromExports,
   parseTable,
   parseValueSource,
+  partitionRows,
+  setCodonLinks,
   setCodonScheme,
   setSetting,
   settingField,
@@ -56,6 +58,8 @@ Options for generate:
                             each dimension (latitude,longitude for coordinates); repeatable
       --date-column <name>  Read sampling dates from this metadata column
       --codon <scheme>      Partition by codon position: 12+3 or 1+2+3
+      --codon-link <list>   What the codon positions share, of substitution, frequencies and
+                            heterogeneity (comma-separated); they share none unless told to
   -o, --output <file>       Output file. Default: <name>.xml
   -n, --name <name>         Analysis name (stem of BEAST's output files)
       --taxon-set <name=pattern>  Define a taxon set: the taxa whose label matches the regular
@@ -236,6 +240,7 @@ async function main(argv: string[]): Promise<number> {
       'continuous-trait': { type: 'string', multiple: true },
       'date-column': { type: 'string' },
       codon: { type: 'string' },
+      'codon-link': { type: 'string' },
       output: { type: 'string', short: 'o' },
       name: { type: 'string', short: 'n' },
       set: { type: 'string', short: 's', multiple: true },
@@ -335,6 +340,14 @@ async function main(argv: string[]): Promise<number> {
   if (values.codon !== undefined) {
     if (values.codon !== '12+3' && values.codon !== '1+2+3') throw new UsageError('--codon must be 12+3 or 1+2+3');
     for (const alignment of doc.data.alignments) setCodonScheme(doc, alignment, values.codon);
+  }
+  if (values['codon-link'] !== undefined) {
+    const kinds = ['substitution', 'frequencies', 'heterogeneity'] as const;
+    const wanted = values['codon-link'].split(',').map((k) => k.trim()).filter((k) => k !== '');
+    const unknown = wanted.filter((k) => !(kinds as readonly string[]).includes(k));
+    if (unknown.length > 0) throw new UsageError(`--codon-link: "${unknown[0]}" is not one of ${kinds.join(', ')}`);
+    const links = Object.fromEntries(kinds.map((k) => [k, wanted.includes(k)]));
+    for (const row of partitionRows(doc)) setCodonLinks(doc, row.id, links);
   }
 
   if (values['no-dates']) {

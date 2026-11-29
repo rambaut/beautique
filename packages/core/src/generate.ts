@@ -29,6 +29,7 @@ import {
   type Section,
   type Slot,
 } from './module-api';
+import { codonFollowers } from './partitions';
 import { priorElement, priorElementName, validatePrior } from './priors';
 import type { ModuleRegistry } from './registry';
 import { resolveOptions, validateOptions, type OptionValues } from './schema';
@@ -98,6 +99,8 @@ export interface GenerateResult {
 }
 
 interface Entry {
+  /** Parameters that are another model's: those shared between classes of codon positions. By declared name. */
+  shared?: Map<string, ResolvedParameter>;
   /** Instance id, or a synthetic id for blocks the pipeline itself adds. */
   owner: string;
   label: string;
@@ -364,8 +367,31 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
 
   const facts = new Map<string, FactValue>();
 
+  // The models of the second and later classes of codon positions follow those of the first: they
+  // have its module and options, and may share some of its parameters.
+  const followers = codonFollowers(doc);
+
+  /** The ids of the parameters that an operator's XML refers to. */
+  const parameterRefs = (children: XmlNode[]): string[] =>
+    children.flatMap((node) => {
+      if (node.kind !== 'element') return [];
+      const own = node.name === 'parameter' && typeof node.attrs.idref === 'string' ? [node.attrs.idref] : [];
+      return [...own, ...parameterRefs(node.children)];
+    });
+
   /** Apply user overrides to declared parameters and operators, and check the results. */
   const resolveParams = (entry: Entry, decls: ParameterDecl[]): void => {
+    // a parameter shared with the model this one follows is that model's: it is not declared again
+    const follows = followers.get(entry.owner);
+    const leader = follows && entries.find((e) => e.owner === follows.leader);
+    entry.shared = new Map();
+    if (follows && leader) {
+      for (const decl of decls) {
+        const theirs = follows.shares(decl.name) ? leader.params.find((p) => p.decl.name === decl.name) : undefined;
+        if (theirs) entry.shared.set(decl.name, theirs);
+      }
+      decls = decls.filter((decl) => !entry.shared?.has(decl.name));
+    }
     entry.params = decls.map((decl) => {
       const key = `${entry.owner}/${decl.name}`;
       const override = doc.parameters[key] ?? {};
@@ -394,6 +420,14 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     });
   };
   const resolveOperators = (entry: Entry, decls: OperatorDecl[]): void => {
+    // an operator on nothing but shared parameters is the business of the model whose parameters they are
+    const shared = new Set([...(entry.shared?.values() ?? [])].map((p) => p.id));
+    if (shared.size > 0) {
+      decls = decls.filter((decl) => {
+        const targets = parameterRefs(nodes(decl.children ?? []));
+        return targets.length === 0 || targets.some((id) => !shared.has(id));
+      });
+    }
     entry.operators = decls.map((decl) => {
       const key = `${entry.owner}/${decl.key}`;
       const override = doc.operators[key] ?? {};
@@ -430,9 +464,11 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       error(`The analysis refers to a model "${id}" that is not defined`);
       continue;
     }
-    const module = registry.get(instance.module);
+    // the model of a later class of codon positions is that of the first class: its module and options
+    const source = findInstance(doc, followers.get(id)?.leader ?? null) ?? instance;
+    const module = registry.get(source.module);
     if (!module) {
-      error(`The ${slot} module "${instance.module}" is not available`);
+      error(`The ${slot} module "${source.module}" is not available`);
       continue;
     }
     if (module.slot !== slot) {
@@ -449,14 +485,15 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     const inSlot = wanted.filter((w) => w.slot === slot).length;
     const prefix = trait ? `${trait.name}.` : inSlot > 1 ? `${safeId(instance.name)}.` : '';
     const label = trait ? `${module.label} (${trait.name})` : inSlot > 1 ? `${module.label} (${instance.name})` : module.label;
-    const resolved = resolveOptions(module.options ?? {}, instance.options);
+    const resolved = resolveOptions(module.options ?? {}, source.options);
     for (const issue of validateOptions(module.options ?? {}, resolved, refs)) {
-      error(`${label}: ${issue.message}`, `models.${instance.id}.${issue.field}`);
+      // reported once, for the model the options belong to
+      if (source === instance) error(`${label}: ${issue.message}`, `models.${instance.id}.${issue.field}`);
     }
 
     const entry: Entry = { owner: instance.id, label, slot, prefix, module, params: [], operators: [], contributions: {} };
     const findParam = (name: string): ResolvedParameter => {
-      const parameter = entry.params.find((p) => p.decl.name === name);
+      const parameter = entry.shared?.get(name) ?? entry.params.find((p) => p.decl.name === name);
       if (!parameter) throw new Error(`parameter "${name}" is not declared by this module`);
       return parameter;
     };
@@ -486,6 +523,8 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       id: (local) => prefix + local,
       param: (name) => {
         const p = findParam(name);
+        // a shared parameter is defined by the model it belongs to, and referred to here
+        if (entry.shared?.has(name)) return ref('parameter', p.id);
         return el('parameter', {
           id: p.id,
           dimension: p.decl.dimension,

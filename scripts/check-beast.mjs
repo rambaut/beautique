@@ -67,6 +67,10 @@ const cases = {
   'origin-decimal': ['--origin', '2010.5', '--time-scale', 'decimal', '--timeline', 'decades=5x10years', '--timeline', 'ago=ago:15,30', '--timeline', 'mixed=1980.5,1995-06-15', ...M('treePrior', 'treePrior.episodicBirthDeathSampling'), ...S('models.treePrior.timeline', 'ago')],
   'origin-age': ['--origin', '2010-01-01', '--time-scale', 'age', '--timeline', 'decades=5x10years', '--timeline', 'ago=ago:15,30', '--timeline', 'eras=1980-01-01,1995-06-15', '--clade', 'Trinidad=_Trinidad$', ...M('clock', 'clock.epoch'), ...S('models.clock.timeline', 'eras')],
   'origin-transitions-after-tips': ['--origin', '2012-06-01', '--timeline', 'pairs=6x2years', '--timeline', 'ago=ago:1,2,15,30', '--timeline', 'eras=1980-01-01,2010-06-15', ...M('clock', 'clock.epoch'), ...S('models.clock.timeline', 'pairs'), ...M('treePrior', 'treePrior.episodicBirthDeathSampling'), ...S('models.treePrior.timeline', 'ago')],
+  'codon-linked-substitution': ['--codon', '1+2+3', '--codon-link', 'substitution'],
+  'codon-linked-all-gtr': ['--codon', '1+2+3', '--codon-link', 'substitution,frequencies,heterogeneity', ...M('substitution', 'substitution.gtr')],
+  'codon12+3-linked-frequencies-heterogeneity-ucln': ['--codon', '12+3', '--codon-link', 'frequencies,heterogeneity', ...M('clock', 'clock.uncorrelated')],
+  'codon-linked-all-hmc': ['--codon', '1+2+3', '--codon-link', 'substitution,frequencies,heterogeneity', ...S('mcmc.operatorStrategy', 'hmc'), ...M('treePrior', 'treePrior.skygrid')],
   'excluded-taxa': ['--exclude', '_Brazil$', '--exclude', '^19[45]', '--clade', 'Trinidad=_Trinidad$', '--metadata', 'examples/data/YFV_metadata.tsv', '--discrete-trait', 'country=country', '--timeline', 'eras=1980-01-01,1995-06-15'],
   'epochs-clock-and-birth-death-ucln': ['--codon', '12+3', '--clade', 'Trinidad=_Trinidad$', '--timeline', 'eras=ago:15,30', ...M('treePrior', 'treePrior.episodicBirthDeathSampling'), ...S('models.treePrior.timeline', 'eras'), ...M('clock', 'clock.uncorrelated')],
 };

@@ -64,7 +64,6 @@ export type StepId =
   | 'timelines'
   | 'traits'
   | 'partitions'
-  | 'substitution'
   | 'clock'
   | 'tree'
   | 'priors'
@@ -86,7 +85,6 @@ export const STEPS: { id: StepId; label: string; guided?: 'also' | 'only' }[] = 
   { id: 'timelines', label: 'Timelines' },
   { id: 'traits', label: 'Traits' },
   { id: 'partitions', label: 'Partitions' },
-  { id: 'substitution', label: 'Substitution' },
   { id: 'clock', label: 'Clock' },
   { id: 'tree', label: 'Tree prior' },
   { id: 'priors', label: 'Priors' },
@@ -114,8 +112,9 @@ function emptyLists(doc: AnalysisDocument): AnalysisDocument {
 }
 
 const SLOT_STEP: Record<Slot, StepId> = {
-  substitution: 'substitution',
-  siteHeterogeneity: 'substitution',
+  // the substitution model of a partition, and its rate heterogeneity, are chosen with the partition
+  substitution: 'partitions',
+  siteHeterogeneity: 'partitions',
   clock: 'clock',
   tree: 'tree',
   startingTree: 'tree',
