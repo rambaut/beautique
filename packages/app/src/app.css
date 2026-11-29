@@ -990,3 +990,37 @@ table.rows td.name {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/*
+ * The lists of taxa of a taxon set look like the table of taxa: ruled rows on the card's own background,
+ * a pale highlight for the selected rows, and a grey one under the pointer.
+ */
+.picker ul {
+  padding: 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+}
+.picker li {
+  border-bottom: 1px solid var(--border);
+}
+.picker li button.mono {
+  padding: 0.12rem 0.45rem;
+  border-radius: 0;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: none;
+}
+.picker li button.mono:not(.link):not(.primary):not(.info-button):hover:not(:disabled) {
+  background: var(--code-bg);
+}
+.picker li button.mono[aria-pressed='true'],
+.picker li button.mono[aria-pressed='true']:not(.link):not(.primary):not(.info-button):hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: inherit;
+}
+table.rows tbody tr {
+  transition: none;
+}

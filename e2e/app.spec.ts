@@ -313,21 +313,28 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('row')).toHaveCount(2 + 4);
   await expect(main.getByRole('heading', { name: 'Edit “eras”' })).toBeVisible();
 
-  // explanations open from the (i) buttons
+  // the time scale is chosen in the Taxa and dates step; explanations open from the (i) buttons
+  await expect(main.getByText('Times are given as calendar dates')).toBeVisible();
+  await main.getByRole('button', { name: 'Taxa and dates' }).click();
   await main.getByTitle('About the time scale').click();
   await expect(main.getByRole('note')).toContainText('how the sampling dates of the taxa are written');
-  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-timelines.png') });
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-dates.png') });
   await page.keyboard.press('Escape');
   await expect(main.getByRole('note')).toHaveCount(0);
 
-  // changing the time scale gives the transitions in the new one, and says how the taxa are dated
+  // changing the time scale gives the transitions of the timelines in the new one
   await page.getByLabel('Times are given as').selectOption('age');
+  await go(page, 'Timelines');
   await expect(page.getByLabel('Epochs are given as')).toHaveValue('heights');
   await expect(page.getByRole('spinbutton', { name: 'Transition time 1' })).toHaveValue('13.5479452055');
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
+  await go(page, 'Taxa and dates');
   await page.getByLabel('Times are given as').selectOption('decimal');
+  await go(page, 'Timelines');
   await expect(page.getByRole('textbox', { name: 'Transition date 2' })).toHaveValue('1980');
+  await go(page, 'Taxa and dates');
   await page.getByLabel('Times are given as').selectOption('calendar');
+  await go(page, 'Timelines');
   await expect(page.getByLabel('Epochs are given as')).toHaveValue('dates');
   await expect(page.getByRole('textbox', { name: 'Transition date 1' })).toHaveValue('1995-06-15');
   await expect(page.getByRole('textbox', { name: 'Transition date 2' })).toHaveValue('1980-01-01');

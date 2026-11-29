@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { taxonDateAttributes, TIME_SCALES } from '@beautique/core';
+  import { taxonDateAttributes, TIME_SCALES, type TimeScale } from '@beautique/core';
   import { SvelteSet } from 'svelte/reactivity';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
@@ -130,6 +130,22 @@
 
 <svelte:window onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)} />
 
+<section class="card">
+  <h2>Time scale</h2>
+  <div class="field">
+    <label for="time-scale">Times are given as</label>
+    <Info about="the time scale">
+      {TIME_SCALES[scale].help} This is how the transitions of the timelines are given, and how the sampling dates
+      of the taxa are written in the BEAST file.
+    </Info>
+    <div class="control">
+      <select id="time-scale" value={scale} onchange={(e) => app.setTimeScale(e.currentTarget.value as TimeScale)}>
+        {#each Object.entries(TIME_SCALES) as [value, info] (value)}<option {value}>{info.label}</option>{/each}
+      </select>
+    </div>
+  </div>
+</section>
+
 {#if app.alignments.length === 0}
   <section class="card"><p>Load sequence data first.</p></section>
 {:else}
@@ -194,10 +210,6 @@
         <p>
           {dated.length} of {taxa.length} taxa dated, from {range.min.toFixed(3)} to {range.max.toFixed(3)}
           (a span of {(range.max - range.min).toFixed(2)} years).
-        </p>
-        <p class="help">
-          Dates are written in the BEAST file as {TIME_SCALES[scale].label.toLowerCase()}; this is chosen in the
-          Timelines step.
         </p>
       {/if}
     {/if}

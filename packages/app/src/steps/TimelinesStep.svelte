@@ -6,7 +6,6 @@
     TIME_SCALES,
     TIME_UNITS,
     type TimelineKind,
-    type TimeScale,
   } from '@beautique/core';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
@@ -81,22 +80,6 @@
 </script>
 
 <section class="card">
-  <h2>Time scale</h2>
-  <div class="field">
-    <label for="time-scale">Times are given as</label>
-    <Info about="the time scale">
-      {TIME_SCALES[scale].help} This is how the transitions of the timelines are given, and how the sampling dates
-      of the taxa are written in the BEAST file.
-    </Info>
-    <div class="control">
-      <select id="time-scale" value={scale} onchange={(e) => app.setTimeScale(e.currentTarget.value as TimeScale)}>
-        {#each Object.entries(TIME_SCALES) as [value, info] (value)}<option {value}>{info.label}</option>{/each}
-      </select>
-    </div>
-  </div>
-</section>
-
-<section class="card">
   <Info corner about="timelines">
     A timeline divides time into epochs. Models that change through time, such as local clocks in epochs and
     birth-death-sampling in epochs, each use one. Several models can share a timeline.
@@ -118,6 +101,10 @@
     </table>
   {/if}
   <p><button class="primary" onclick={add}>New timeline</button></p>
+  <p class="help">
+    Times are given as {TIME_SCALES[scale].label.toLowerCase()}; this is chosen in the
+    <button class="link" onclick={() => (app.step = 'dates')}>Taxa and dates</button> step.
+  </p>
 </section>
 
 {#if selected}
