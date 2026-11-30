@@ -3,7 +3,9 @@
     canSplitByCodon,
     countSites,
     linkPartition,
+    nameProblem,
     partitionRows,
+    renamePartitionRow,
     setCodonLinks,
     setInstanceModule,
     setRowCodonScheme,
@@ -38,6 +40,11 @@
   const selected = $derived(rows.find((r) => r.id === selectedId) ?? rows[0]);
   /** The partition of the document that holds the models of the selected row. */
   const lead = $derived(selected?.partitions[0]);
+
+  /** Why the name of the selected partition will not do, if it will not. Names begin the ids in the BEAST file. */
+  const problem = $derived(
+    selected && rows.length > 1 ? nameProblem(selected.name, rows.filter((r) => r !== selected).map((r) => r.name)) : null,
+  );
 
   function describeSites(sites: SiteRange[] | undefined): string {
     if (!sites || sites.length === 0) return 'All sites';
@@ -137,7 +144,26 @@
   {#if selected && lead}
     <!-- the models of the selected partition -->
     <section class="card wide partition-options" aria-label={`Models for ${selected.name}`}>
-      {#if rows.length > 1}<h2>{selected.name || '(no name)'}</h2>{/if}
+      {#if rows.length > 1}
+        <!-- with more than one partition, each has a name to tell it by, which can be changed -->
+        <div class="field" class:invalid={problem !== null}>
+          <label for="partition-name">Name</label>
+          <Info about="the name of the partition">
+            The name tells the partitions apart. It begins the names of the partition's parameters in the BEAST
+            file and in the log, such as {selected.name || 'name'}.kappa.
+          </Info>
+          <div class="control">
+            <input
+              id="partition-name"
+              type="text"
+              value={selected.name}
+              oninput={(e) => renamePartitionRow(app.doc, selected.id, e.currentTarget.value)}
+              aria-invalid={problem !== null}
+            />
+          </div>
+          {#if problem}<p class="message">The partition {problem}</p>{/if}
+        </div>
+      {/if}
       {#if sharing(selected).length > 0}
         <p class="help">
           This substitution model is shared with {sharing(selected).map((r) => r.name).join(', ')}: changes here are

@@ -299,6 +299,25 @@ export function setRowCodonScheme(doc: AnalysisDocument, rowId: string, scheme: 
   finish(doc);
 }
 
+/**
+ * Rename a partition. The classes of a codon split are named after it (`name.CP1`), and the models that
+ * are named after their partitions follow, as do the XML ids that begin with those names.
+ */
+export function renamePartitionRow(doc: AnalysisDocument, rowId: string, name: string): void {
+  const row = partitionRows(doc).find((r) => r.id === rowId);
+  if (!row) return;
+  if (row.scheme === 'none') {
+    row.partitions[0].name = name;
+  } else {
+    row.partitions.forEach((partition, i) => {
+      partition.name = `${name}.${CODON_CLASSES[row.scheme as Exclude<CodonScheme, 'none'>][i].label}`;
+      // a split written before partitions carried `codon` is given it
+      partition.codon = { ...(partition.codon ?? { group: row.id }), name };
+    });
+  }
+  finish(doc);
+}
+
 /** Split every partition of an alignment by codon position, or undo the split. */
 export function setCodonScheme(doc: AnalysisDocument, alignment: AlignmentInfo, scheme: CodonScheme): void {
   for (const row of partitionRows(doc).filter((r) => r.alignment === alignment.id)) setRowCodonScheme(doc, row.id, scheme);

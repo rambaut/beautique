@@ -127,6 +127,15 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await expect(preview).not.toContainText('id="CP3.frequencies"');
   await page.getByLabel('Unlink base frequencies across codon positions').check();
 
+  // free rates in place of the gamma distribution: a site model of its own, for every codon position
+  await page.getByLabel('Among-site rate heterogeneity model').selectOption('siteHeterogeneity.freerates');
+  await expect(partition).toContainText('HKY + Free rates');
+  await expect(preview).toContainText('<freeRateSiteRateModel id="CP3.siteModel" categories="4">');
+  await expect(preview).toContainText('<freeRateDeltaExchange delta="0.5" weight="2">');
+  await expect(preview).not.toContainText('gammaShape');
+  await page.getByLabel('Among-site rate heterogeneity model').selectOption('siteHeterogeneity.gamma');
+  await expect(preview).not.toContainText('freeRate');
+
   // no rate heterogeneity, for every codon position, and back
   await page.getByLabel('Among-site rate heterogeneity model').selectOption('');
   await expect(partition).toContainText('HKY');

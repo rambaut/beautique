@@ -46,7 +46,8 @@ import {
   type TimeOrigin,
 } from './timeline';
 import { resolveTrait, type ResolvedTrait } from './traits';
-import { comment, el, formatNumbers, nodes, ref, serialize, type XmlElement, type XmlNode } from './xml';
+import {
+  type AttrValue, comment, el, formatNumbers, nodes, ref, serialize, type XmlElement, type XmlNode } from './xml';
 
 export const BEAUTIQUE_VERSION = '0.6.0';
 /** The BEAST X version written to the `<beast version>` attribute. */
@@ -627,6 +628,13 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   // Each site model pairs one substitution model with one heterogeneity model.
   const entryOf = (id: string | null): Entry | undefined => entries.find((e) => e.owner === id);
   const siteModels: SiteModel[] = [];
+  /** The element a site model is written as: `<siteModel>`, unless its model of rate heterogeneity has one of its own. */
+  const siteModelElement = (siteModel: SiteModel): { element: string; attrs?: Record<string, AttrValue> } => {
+    const heterogeneity = entryOf(siteModel.heterogeneity);
+    const own = heterogeneity && run(heterogeneity, 'site model', (m, ctx) => m.siteModel?.(ctx), undefined);
+    return own ?? { element: 'siteModel' };
+  };
+  const siteModelRef = (siteModel: SiteModel): XmlElement => ref(siteModelElement(siteModel).element, siteModel.id);
   for (const partition of doc.partitions) {
     let siteModel = siteModels.find((s) => s.substitution === partition.substitution);
     if (siteModel && siteModel.heterogeneity !== partition.siteHeterogeneity) {
@@ -671,7 +679,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
         ]),
       );
       afterSiteModels.push(
-        el('statistic', { id: `${siteModel.prefix}mu`, name: 'mu' }, [ref('siteModel', siteModel.id)]),
+        el('statistic', { id: `${siteModel.prefix}mu`, name: 'mu' }, [ref(siteModelElement(siteModel).element, siteModel.id)]),
       );
     }
     afterSiteModels.push(
@@ -832,8 +840,9 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
 
     for (const siteModel of siteModels) {
       const heterogeneity = entryOf(siteModel.heterogeneity);
+      const own = siteModelElement(siteModel);
       top.push(
-        el('siteModel', { id: siteModel.id }, [
+        el(own.element, { id: siteModel.id, ...own.attrs }, [
           el('substitutionModel', {}, [lookup('substitutionModel', siteModel.substitution)]),
           siteModel.extra,
           heterogeneity ? section('siteModel', heterogeneity) : [],
@@ -854,7 +863,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
             .map((p) =>
               el('partition', {}, [
                 patternsRef.get(p.id),
-                ref('siteModel', siteModels.find((s) => s.substitution === p.substitution)!.id),
+                siteModelRef(siteModels.find((s) => s.substitution === p.substitution)!),
               ]),
             ),
           treeModel(),

@@ -7,6 +7,7 @@ import {
   defineModule,
   generate,
   listSettings,
+  renamePartitionRow,
   codonSchemeOf,
   setInstanceModule,
   setRowSiteHeterogeneity,
@@ -70,6 +71,7 @@ describe('built-in modules', () => {
       'clock.shrinkage',
       'clock.strict',
       'clock.uncorrelated',
+      'siteHeterogeneity.freerates',
       'siteHeterogeneity.gamma',
       'startingTree.random',
       'substitution.gtr',
@@ -440,6 +442,24 @@ end;
     ]);
   });
 
+  it('renames a partition, its codon classes and the ids that begin with its name', () => {
+    const doc = bindData(defaultTemplate(), [alignmentFromFasta(CODING, 'a1', 'gene'), alignmentFromFasta(CODING, 'a2', 'other')]);
+    unlinkPartition(doc, 'a2', 'substitution');
+    renamePartitionRow(doc, 'a2', 'polymerase');
+    expect(partitionRows(doc).map((r) => r.name)).toEqual(['gene', 'polymerase']);
+    expect(xmlOf(doc)).toContain('id="polymerase.kappa"');
+    setRowCodonScheme(doc, 'a2', '12+3');
+    renamePartitionRow(doc, 'a2', 'pol');
+    expect(doc.partitions.map((p) => p.name)).toEqual(['gene', 'pol.CP1+2', 'pol.CP3']);
+    expect(partitionRows(doc).map((r) => [r.id, r.name, r.scheme])).toEqual([['a1', 'gene', 'none'], ['a2', 'pol', '12+3']]);
+    const xml = xmlOf(doc);
+    checkReferences(xml);
+    expect(xml).toContain('id="pol.CP3.kappa"');
+    // undoing the split keeps the new name
+    setRowCodonScheme(doc, 'a2', 'none');
+    expect(doc.partitions.map((p) => p.name)).toEqual(['gene', 'pol']);
+  });
+
   it('links and unlinks substitution models and clocks between partitions', () => {
     const doc = coding();
     setCodonScheme(doc, doc.data.alignments[0], '12+3');
@@ -507,6 +527,64 @@ end;`;
     expect(generate(doc, registry).issues.map((i) => i.message)).toContain(
       'Partition "geneB" has a site range outside its alignment (1 to 12)',
     );
+  });
+});
+
+describe('free rates among sites', () => {
+  const withFreeRates = (categories?: number): AnalysisDocument => {
+    const doc = project();
+    setSiteHeterogeneity(doc, doc.partitions[0].substitution, 'siteHeterogeneity.freerates');
+    if (categories !== undefined) setSetting(doc, registry, `models.${doc.partitions[0].siteHeterogeneity}.categories`, String(categories));
+    return doc;
+  };
+
+  it('is a site model of its own, with rates and weights that start at a mean rate of 1', () => {
+    const xml = xmlOf(withFreeRates());
+    checkReferences(xml);
+    expect(xml).not.toContain('<siteModel ');
+    expect(xml).not.toContain('gammaShape');
+    expect(xml).toMatch(
+      /<freeRateSiteRateModel id="siteModel" categories="4">\s*<substitutionModel>\s*<HKYModel idref="hky"\/>\s*<\/substitutionModel>\s*<rates>\s*<parameter id="freeRates.rates" value="0.25 0.75 1.25 1.75" lower="0"\/>\s*<\/rates>\s*<weights>\s*<parameter id="freeRates.weights" value="0.25 0.25 0.25 0.25" lower="0" upper="1"\/>\s*<\/weights>\s*<\/freeRateSiteRateModel>/,
+    );
+    // the tree likelihood uses it as its site model
+    expect(xml).toContain('<freeRateSiteRateModel idref="siteModel"/>');
+    // the operators that keep the weights summing to 1 and the mean rate at 1, and no others on these parameters
+    expect(xml).toMatch(/<freeRateDeltaExchange delta="0.5" weight="2">\s*<weights>\s*<parameter idref="freeRates.weights"\/>\s*<\/weights>\s*<rates>\s*<parameter idref="freeRates.rates"\/>/);
+    expect(xml).toMatch(/<freeRateUpDownOperator scaleFactor="0.75" weight="2">\s*<weights>/);
+    expect(xml).not.toMatch(/<scaleOperator[^>]*>\s*<parameter idref="freeRates/);
+    // priors and logging
+    expect(xml).toMatch(/<dirichletPrior alpha="1" sumsTo="1">\s*<parameter idref="freeRates.weights"\/>/);
+    expect(xml).toMatch(/<exponentialPrior mean="1" offset="0">\s*<parameter idref="freeRates.rates"\/>/);
+    expect(xml.match(/<parameter idref="freeRates.(rates|weights)"\/>/g)!.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('starts any number of categories at a mean rate of 1', () => {
+    for (const k of [2, 3, 7]) {
+      const xml = xmlOf(withFreeRates(k));
+      expect(xml).toContain(`<freeRateSiteRateModel id="siteModel" categories="${k}">`);
+      const rates = /id="freeRates.rates" value="([^"]+)"/.exec(xml)![1].split(' ').map(Number);
+      const weights = /id="freeRates.weights" value="([^"]+)"/.exec(xml)![1].split(' ').map(Number);
+      expect(rates).toHaveLength(k);
+      expect(weights.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+      expect(rates.reduce((sum, rate, i) => sum + rate * weights[i], 0)).toBeCloseTo(1, 9);
+    }
+  });
+
+  it('has a relative rate for each codon position, and shares its rates and weights when they are linked', () => {
+    const doc = withFreeRates();
+    setRowCodonScheme(doc, partitionRows(doc)[0].id, '12+3');
+    let xml = xmlOf(doc);
+    checkReferences(xml);
+    expect(xml.match(/<freeRateSiteRateModel id=/g)).toHaveLength(2);
+    expect(xml).toMatch(/<freeRateSiteRateModel id="CP3.siteModel" categories="4">[\s\S]*?<relativeRate weight="[^"]+">\s*<parameter id="CP3.nu"/);
+    expect(xml).toMatch(/<statistic id="CP3.mu" name="mu">\s*<freeRateSiteRateModel idref="CP3.siteModel"\/>/);
+    expect(xml).toContain('id="CP3.freeRates.rates"');
+    setCodonLinks(doc, partitionRows(doc)[0].id, { heterogeneity: true });
+    xml = xmlOf(doc);
+    checkReferences(xml);
+    expect(xml).not.toContain('id="CP3.freeRates.rates"');
+    expect(xml).toMatch(/<freeRateSiteRateModel id="CP3.siteModel" categories="4">[\s\S]*?<rates>\s*<parameter idref="CP1\+2.freeRates.rates"\/>/);
+    expect(xml.match(/<freeRateDeltaExchange /g)).toHaveLength(1);
   });
 });
 

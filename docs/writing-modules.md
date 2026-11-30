@@ -2,6 +2,8 @@
 
 A module adds one model to BEAUtique: a substitution model, a clock, a tree prior, a trait model. This guide builds one from nothing, the TN93 substitution model, and then covers the parts of the API that the example does not need. The finished file is `examples/modules/tn93.module.js`.
 
+For a worked example of adding a built-in module, starting from the BEAST XML a model needs, see the [free rates tutorial](tutorial-free-rates-module.md).
+
 You need to know the BEAST XML for your model. BEAUtique takes care of everything around it: the form in the app, validation, priors, the operator schedule, the logs, partition prefixes on ids, templates and the command line.
 
 ## How a module fits in
@@ -215,6 +217,8 @@ To make a module built-in instead, save it as `packages/modules/src/<slot>/<name
 **The data.** `ctx.data` has the number of taxa, whether every tip is dated, and the range of dates. Modules do not see sequences.
 
 **Other sections.** Besides top-level blocks, a module can add to the blocks the pipeline builds: `prior` and `likelihood` (a coalescent likelihood goes in `prior`), `screenLog`, `fileLog`, `fileLogLikelihoods` and `treeLog`. A site heterogeneity module adds children to its `<siteModel>` with the `siteModel` section.
+
+**Rate heterogeneity among sites.** A module in the `siteHeterogeneity` slot contributes the children of the site model in its `siteModel` section, as `gamma.module.ts` does with `<gammaShape>`. If its model is a site model element of its own and not a child of `<siteModel>`, it also defines `siteModel(ctx)`, which returns the name of that element and its attributes; the pipeline gives the element the site model's id, the substitution model and the relative rate, and then the module's children. `freerates.module.ts` does this for `<freeRateSiteRateModel>`. Parameters that must be moved together need operators of their own: declare those, and no operators on the parameters singly.
 
 **Trait models.** A module in the `trait` slot declares the `traitType` it handles, `discrete` or `continuous`, and reads `ctx.trait` for the trait's name, dimension and states. The values are already on the taxa as `<attr name=...>`. It writes its model in the `traitModel` section, which comes after the tree likelihoods of the sequence data. `packages/modules/src/trait/` has the two built-in ones.
 

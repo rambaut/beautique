@@ -71,6 +71,11 @@ const cases = {
   'codon-linked-all-gtr': ['--codon', '1+2+3', '--codon-link', 'substitution,frequencies,heterogeneity', ...M('substitution', 'substitution.gtr')],
   'codon12+3-linked-frequencies-heterogeneity-ucln': ['--codon', '12+3', '--codon-link', 'frequencies,heterogeneity', ...M('clock', 'clock.uncorrelated')],
   'codon-linked-all-hmc': ['--codon', '1+2+3', '--codon-link', 'substitution,frequencies,heterogeneity', ...S('mcmc.operatorStrategy', 'hmc'), ...M('treePrior', 'treePrior.skygrid')],
+  'free-rates': [...M('siteHeterogeneity', 'siteHeterogeneity.freerates')],
+  'free-rates-6-gtr-ucln-skygrid': [...M('siteHeterogeneity', 'siteHeterogeneity.freerates'), ...S('models.siteHeterogeneity.categories', '6'), ...M('substitution', 'substitution.gtr'), ...M('clock', 'clock.uncorrelated'), ...M('treePrior', 'treePrior.skygrid')],
+  'free-rates-codon': [...M('siteHeterogeneity', 'siteHeterogeneity.freerates'), '--codon', '1+2+3'],
+  'free-rates-codon-linked': [...M('siteHeterogeneity', 'siteHeterogeneity.freerates'), '--codon', '12+3', '--codon-link', 'heterogeneity,frequencies'],
+  'free-rates-hmc': [...M('siteHeterogeneity', 'siteHeterogeneity.freerates'), ...S('mcmc.operatorStrategy', 'hmc'), ...M('clock', 'clock.uncorrelated'), ...M('treePrior', 'treePrior.skygrid')],
   'excluded-taxa': ['--exclude', '_Brazil$', '--exclude', '^19[45]', '--clade', 'Trinidad=_Trinidad$', '--metadata', 'examples/data/YFV_metadata.tsv', '--discrete-trait', 'country=country', '--timeline', 'eras=1980-01-01,1995-06-15'],
   'epochs-clock-and-birth-death-ucln': ['--codon', '12+3', '--clade', 'Trinidad=_Trinidad$', '--timeline', 'eras=ago:15,30', ...M('treePrior', 'treePrior.episodicBirthDeathSampling'), ...S('models.treePrior.timeline', 'eras'), ...M('clock', 'clock.uncorrelated')],
 };

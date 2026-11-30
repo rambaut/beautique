@@ -58,7 +58,7 @@ export const TOP_LEVEL_SECTIONS = [
 export const LATE_SECTIONS = ['traitModel'] as const;
 
 export const NESTED_SECTIONS = [
-  /** Children of the `<siteModel>` this module belongs to (site heterogeneity modules). */
+  /** Children of the `<siteModel>` (or the element named by the module's `siteModel`) this module belongs to (site heterogeneity modules). */
   'siteModel',
   /** Extra entries in `<prior>`, after the parameter priors (e.g. a coalescent likelihood). */
   'prior',
@@ -229,6 +229,13 @@ export interface ModuleDefinition {
    * likelihood, whose id is `ctx.id('treeLikelihood')`.
    */
   facts?(ctx: ModuleContext): Record<string, FactValue>;
+  /**
+   * For a module in the `siteHeterogeneity` slot whose model is not a child of `<siteModel>` but a
+   * site model element of its own: the name of that element and its attributes. The element is given
+   * the id of the site model, the substitution model and the relative rate as `<siteModel>` is, and
+   * then this module's `siteModel` contribution. Without this, the element is `<siteModel>`.
+   */
+  siteModel?(ctx: ModuleContext): { element: string; attrs?: Record<string, AttrValue> };
   generate(ctx: ModuleContext): Contributions;
   /** Checks beyond what the options schema expresses. */
   validate?(ctx: ModuleContext): Issue[];

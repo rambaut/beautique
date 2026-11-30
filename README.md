@@ -73,7 +73,7 @@ node packages/cli/dist/beautique.js --help
 | `packages/app` | The Svelte single-page app. |
 | `packages/cli` | The node command-line tool. |
 | `examples` | Example data (sequences and a metadata table), a template and two drop-in modules. |
-| `docs` | The guide to writing a module. |
+| `docs` | The guide to writing a module, and a tutorial that adds one. |
 
 ## Concepts
 
@@ -145,7 +145,7 @@ node packages/cli/dist/beautique.js generate --module examples/modules/tn93.modu
     --data examples/data/YFV.fasta --set models.substitution.module=substitution.tn93
 ```
 
-[docs/writing-modules.md](docs/writing-modules.md) is a guide that builds the TN93 module step by step and describes the rest of the module API.
+[docs/writing-modules.md](docs/writing-modules.md) is a guide that builds the TN93 module step by step and describes the rest of the module API. [docs/tutorial-free-rates-module.md](docs/tutorial-free-rates-module.md) is a tutorial for the author of a BEAST model: it takes the XML that the free rates model of rate heterogeneity needs and shows how a module generates it from the settings in BEAUtique.
 
 ## Testing
 
